@@ -1,6 +1,11 @@
 # Ferric for iPhone
 
-A native SwiftUI tape deck that plays Apple Music through Apple's MusicKit framework.
+A native SwiftUI tape player for Apple Music, built on Apple's MusicKit framework. It has two looks, switched at the top of the screen:
+
+- **Pocket** (the default): a personal cassette player with a brick-red body, keys along the top edge (Stop/Eject, Rew, FF, Play), a smoked cassette door that tilts open when you load a tape, auto-reverse arrows, a ribbed thumbwheel on the side for hiss, and a Phones socket that picks the audio output (AirPods, Bluetooth, AirPlay).
+- **Deck**: the hi-fi cassette deck with VU meters, counter and piano keys.
+
+Both share:
 
 - Cassette with spinning reels, tape packs that move left to right, and reels that spin up and coast down
 - VU meters, a tape counter (tap to reset), elapsed and remaining time

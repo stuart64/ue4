@@ -6,29 +6,87 @@ struct ContentView: View {
     @EnvironmentObject private var deck: DeckAnimator
     @State private var showLibrary = false
     @State private var showOffer = false
+    @AppStorage("skin") private var skin = "pocket"
 
     var body: some View {
+        Group {
+            if skin == "pocket" { pocketScreen } else { deckScreen }
+        }
+        .sheet(isPresented: $showLibrary) {
+            LibraryView().environmentObject(music)
+        }
+        .musicSubscriptionOffer(isPresented: $showOffer)
+    }
+
+    private var skinSwitch: some View {
+        Picker("Look", selection: $skin) {
+            Text("Pocket").tag("pocket")
+            Text("Deck").tag("deck")
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 170)
+    }
+
+    private var gates: some View {
+        Group {
+            if music.authStatus != .authorized {
+                accessCard
+            } else if !music.canPlayCatalog {
+                subscriptionCard
+            }
+        }
+    }
+
+    private var messageLine: some View {
+        Group {
+            if let msg = music.message {
+                Text(msg)
+                    .font(.footnote)
+                    .foregroundColor(Color(hex: 0xFFB36B))
+                    .onTapGesture { music.message = nil }
+            }
+        }
+    }
+
+    // MARK: Pocket player
+
+    private var pocketScreen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Ferric")
-                    .font(.system(size: 40, weight: .heavy))
-                    .foregroundColor(Color(hex: 0xF3ECE4))
-                    .padding(.top, 8)
+                HStack { Spacer(); skinSwitch }
+                gates
+                PocketView(showLibrary: $showLibrary, doorOpen: showLibrary)
+                    .padding(.horizontal, 4)
+                messageLine
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(
+            LinearGradient(colors: [Color(hex: 0x2C2F33), Color(hex: 0x121315)], startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        )
+    }
 
-                if music.authStatus != .authorized {
-                    accessCard
-                } else if !music.canPlayCatalog {
-                    subscriptionCard
+    // MARK: Deck
+
+    private var deckScreen: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .center) {
+                    Text("Ferric")
+                        .font(.system(size: 40, weight: .heavy))
+                        .foregroundColor(Color(hex: 0xF3ECE4))
+                    Spacer()
+                    skinSwitch
                 }
+                .padding(.top, 8)
+
+                gates
 
                 deckBody
 
-                if let msg = music.message {
-                    Text(msg)
-                        .font(.footnote)
-                        .foregroundColor(Color(hex: 0xFFB36B))
-                        .onTapGesture { music.message = nil }
-                }
+                messageLine
 
                 Button {
                     showLibrary = true
@@ -48,13 +106,7 @@ struct ContentView: View {
             RadialGradient(colors: [Color(hex: 0x3A2A22), .ferricGround], center: .top, startRadius: 0, endRadius: 700)
                 .ignoresSafeArea()
         )
-        .sheet(isPresented: $showLibrary) {
-            LibraryView().environmentObject(music)
-        }
-        .musicSubscriptionOffer(isPresented: $showOffer)
     }
-
-    // MARK: Deck
 
     private var deckBody: some View {
         let f = deck.frame
