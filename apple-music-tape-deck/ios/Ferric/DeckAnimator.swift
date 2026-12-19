@@ -1,0 +1,110 @@
+import SwiftUI
+import MusicKit
+import QuartzCore
+
+/// Everything the deck draws in one frame.
+struct DeckFrame {
+    var title = "Blank tape"
+    var artist = "Press Eject to load"
+    var artwork: Artwork?
+    var time: TimeInterval = 0
+    var duration: TimeInterval = 0
+    var progress: Double = 0
+    var reelAngleL: Double = 0
+    var reelAngleR: Double = 0
+    var packL: Double = 42
+    var packR: Double = 19
+    var vuL: Double = -20
+    var vuR: Double = -20
+    var counter = 0
+    var isPlaying = false
+    var seek = 0           // -1 rewinding, 1 fast-forwarding
+}
+
+/// Runs the deck's mechanics at display rate: reels, tape packs, counter and meters.
+@MainActor
+final class DeckAnimator: NSObject, ObservableObject {
+    @Published private(set) var frame = DeckFrame()
+    @Published var hissLevel: Double = UserDefaults.standard.object(forKey: "hissLevel") as? Double ?? 0.25 {
+        didSet { UserDefaults.standard.set(hissLevel, forKey: "hissLevel") }
+    }
+    @Published var noiseLatched = false
+
+    private let player = ApplicationMusicPlayer.shared
+    private let hiss = HissEngine()
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval = 0
+    private var speed = 0.0
+    private var counterZero: TimeInterval = 0
+    private var phase = 0.0
+    private var lastEntryID: String?
+
+    override init() {
+        super.init()
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func resetCounter() { counterZero = player.playbackTime }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = last == 0 ? 1.0 / 60 : min(0.1, now - last)
+        last = now
+
+        var f = frame
+        let status = player.state.playbackStatus
+        f.isPlaying = status == .playing
+        f.seek = status == .seekingForward ? 1 : status == .seekingBackward ? -1 : 0
+
+        let entry = player.queue.currentEntry
+        if let entry {
+            f.title = entry.title
+            f.artist = entry.subtitle ?? ""
+            f.artwork = entry.artwork
+            if entry.id != lastEntryID { lastEntryID = entry.id; counterZero = 0 }
+            switch entry.item {
+            case .song(let song)?: f.duration = song.duration ?? 0
+            case .musicVideo(let video)?: f.duration = video.duration ?? 0
+            default: f.duration = 0
+            }
+        } else {
+            f.title = "Blank tape"; f.artist = "Press Eject to load"; f.artwork = nil; f.duration = 0
+        }
+        f.time = entry == nil ? 0 : player.playbackTime
+        f.progress = f.duration > 0 ? min(1, max(0, f.time / f.duration)) : 0
+
+        // Tape packs: the area of tape is conserved as it moves from left to right.
+        let rMin = 19.0, rMax = 42.0, area = rMax * rMax - rMin * rMin
+        f.packL = (rMin * rMin + area * (1 - f.progress)).squareRoot()
+        f.packR = (rMin * rMin + area * f.progress).squareRoot()
+
+        // Capstan speed eases in and out, so the reels spin up and coast down.
+        let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? 1 : 0)
+        speed += (target - speed) * min(1, dt * 6)
+        let travel = 60 * speed * dt
+        f.reelAngleL -= travel / f.packL * 57.2958
+        f.reelAngleR -= travel / f.packR * 57.2958
+
+        f.counter = Int(max(0, f.time - counterZero) * 1.25) % 1000
+
+        // Apple Music doesn't share audio levels with apps, so the needles are animated, not measured.
+        var levelL = -20.0, levelR = -20.0
+        if f.isPlaying {
+            phase += dt
+            let base = 0.18 + 0.08 * sin(phase * 2.1) + 0.05 * sin(phase * 7.3)
+            levelL = 20 * log10((base + .random(in: 0...0.06)) * 3.2)
+            levelR = 20 * log10((base * 0.92 + .random(in: 0...0.06)) * 3.2)
+        } else if noiseLatched {
+            levelL = -16 + hissLevel * 6 + .random(in: -0.5...0.5)
+            levelR = -16 + hissLevel * 6 + .random(in: -0.5...0.5)
+        }
+        f.vuL += (min(3.5, levelL) - f.vuL) * min(1, dt * (levelL > f.vuL ? 9 : 4))
+        f.vuR += (min(3.5, levelR) - f.vuR) * min(1, dt * (levelR > f.vuR ? 9 : 4))
+
+        hiss.update(level: hissLevel, active: f.isPlaying || noiseLatched)
+        frame = f
+    }
+}

@@ -26,3 +26,7 @@ Open the page, choose **Apple Music**, paste the token, click **Connect** and si
 Apple Music streams are DRM-protected (EME). Browsers do not let Web Audio read protected audio, so with Apple Music you get the deck, the reels, simulated meters and an added hiss layer. Wow, flutter, saturation and tape age only work on the demo and on local files.
 
 Don't commit a developer token to a public repository; the page keeps it only in your browser's localStorage.
+
+## iPhone app
+
+A native SwiftUI version that plays Apple Music through MusicKit is in [`ios/`](ios/README.md).
