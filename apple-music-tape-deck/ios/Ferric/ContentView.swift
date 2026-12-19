@@ -63,7 +63,7 @@ struct ContentView: View {
             .padding(.vertical, 8)
         }
         .background(
-            LinearGradient(colors: [Color(hex: 0x2C2F33), Color(hex: 0x121315)], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Color(hex: 0x3A3D42), Color(hex: 0x111214)], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 520)
                 .ignoresSafeArea()
         )
     }

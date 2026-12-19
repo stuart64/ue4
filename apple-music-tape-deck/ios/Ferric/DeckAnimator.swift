@@ -29,6 +29,11 @@ final class DeckAnimator: NSObject, ObservableObject {
         didSet { UserDefaults.standard.set(hissLevel, forKey: "hissLevel") }
     }
     @Published var noiseLatched = false
+    /// 0 Normal, 1 Chrome, 2 Metal: better tape, less hiss.
+    @Published var tapeType: Int = UserDefaults.standard.integer(forKey: "tapeType") {
+        didSet { UserDefaults.standard.set(tapeType, forKey: "tapeType") }
+    }
+    private var hissScale: Double { [1.0, 0.6, 0.35][min(2, max(0, tapeType))] }
 
     private let player = ApplicationMusicPlayer.shared
     private let hiss = HissEngine()
@@ -104,7 +109,7 @@ final class DeckAnimator: NSObject, ObservableObject {
         f.vuL += (min(3.5, levelL) - f.vuL) * min(1, dt * (levelL > f.vuL ? 9 : 4))
         f.vuR += (min(3.5, levelR) - f.vuR) * min(1, dt * (levelR > f.vuR ? 9 : 4))
 
-        hiss.update(level: hissLevel, active: f.isPlaying || noiseLatched)
+        hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched)
         frame = f
     }
 }

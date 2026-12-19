@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ferric Pocket preview</title>
+<meta name="claude:search" content="A design preview of Ferric Pocket, an original personal cassette player look for an iPhone music app: a brick-red shell, aluminium keys on the top edge, a smoked cassette door with a spinning tape, a knurled side wheel and a brushed control plate. Press play to see the reels turn.">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(90% 60% at 50% 30%,#3a3d42,#111214 75%);display:grid;place-items:center;font:15px/1.4 -apple-system,system-ui,sans-serif;color:#ddd}
+.stage{width:min(390px,100vw);padding:20px 12px}
+svg{display:block;width:100%;height:auto;overflow:visible}
+.hint{text-align:center;opacity:.6;font-size:13px;margin-top:10px}
+.hit{cursor:pointer}
+</style>
+</head>
+<body>
+<div class="stage">
+<svg id="p" viewBox="0 0 360 648" role="img" aria-label="Ferric Pocket cassette player">
+<defs>
+ <linearGradient id="shell" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#c9503a"/><stop offset=".55" stop-color="#a5361f"/><stop offset="1" stop-color="#6d1f12"/></linearGradient>
+ <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".45"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></linearGradient>
+ <linearGradient id="alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eceae5"/><stop offset=".5" stop-color="#c9c5bc"/><stop offset="1" stop-color="#a7a298"/></linearGradient>
+ <linearGradient id="aluH" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f8a81"/><stop offset=".35" stop-color="#f3f1ec"/><stop offset=".65" stop-color="#d6d2ca"/><stop offset="1" stop-color="#7d786f"/></linearGradient>
+ <pattern id="brush" width="3" height="200" patternUnits="userSpaceOnUse"><rect width="1" height="200" fill="#fff" opacity=".10"/><rect x="2" width="1" height="200" fill="#000" opacity=".04"/></pattern>
+ <pattern id="grain" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="#000" opacity=".08"/><rect x="2" y="2" width="1" height="1" fill="#fff" opacity=".05"/></pattern>
+ <linearGradient id="smoke" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2f2c" stop-opacity=".93"/><stop offset="1" stop-color="#0f0b0a" stop-opacity=".97"/></linearGradient>
+ <linearGradient id="streak" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".42" stop-color="#fff" stop-opacity="0"/><stop offset=".47" stop-color="#fff" stop-opacity=".16"/><stop offset=".55" stop-color="#fff" stop-opacity=".04"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <linearGradient id="cshell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9e5dc"/><stop offset="1" stop-color="#c9c3b6"/></linearGradient>
+ <radialGradient id="tape"><stop offset=".55" stop-color="#4a2a1a"/><stop offset=".9" stop-color="#2c170d"/><stop offset="1" stop-color="#1c0f08"/></radialGradient>
+ <radialGradient id="chrome" cx=".4" cy=".35"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#b9b6b0"/><stop offset="1" stop-color="#55524d"/></radialGradient>
+ <radialGradient id="led" cx=".4" cy=".35"><stop offset="0" stop-color="#fff6c8"/><stop offset=".4" stop-color="#ffd447"/><stop offset="1" stop-color="#b37a00"/></radialGradient>
+ <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0f08"/><stop offset="1" stop-color="#2a1a0e"/></linearGradient>
+ <clipPath id="winClip"><rect x="112" y="248" width="136" height="44" rx="22"/></clipPath>
+ <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter>
+</defs>
+
+<!-- floor shadow -->
+<ellipse cx="180" cy="642" rx="150" ry="10" fill="#000" opacity=".55" filter="url(#soft)"/>
+
+<!-- top keys (behind shell) -->
+<g id="keys"></g>
+
+<!-- thumbwheel (behind shell edge) -->
+<g id="wheel"></g>
+
+<!-- shell -->
+<rect x="10" y="34" width="340" height="600" rx="36" fill="url(#shell)"/>
+<rect x="10" y="34" width="340" height="600" rx="36" fill="url(#grain)"/>
+<rect x="11" y="35" width="338" height="598" rx="35" fill="none" stroke="url(#bevel)" stroke-width="2.5"/>
+<rect x="18" y="42" width="324" height="584" rx="30" fill="none" stroke="#000" stroke-opacity=".18"/>
+
+<!-- stripes + logo -->
+<g>
+ <rect x="10" y="92" width="340" height="4" fill="#f2c14e"/>
+ <rect x="10" y="99" width="340" height="4" fill="#f08a4b"/>
+ <rect x="10" y="106" width="340" height="4" fill="#f4e6d2"/>
+ <text x="34" y="80" font-size="30" font-weight="900" letter-spacing="2" fill="#000" opacity=".35" font-family="-apple-system,system-ui,sans-serif">FERRIC</text>
+ <text x="33" y="79" font-size="30" font-weight="900" letter-spacing="2" fill="#f6e3d2" font-family="-apple-system,system-ui,sans-serif">FERRIC</text>
+ <rect x="168" y="60" width="96" height="22" rx="11" fill="#000" opacity=".22"/>
+ <text x="216" y="75" font-size="11" font-weight="700" letter-spacing="1" fill="#f6e3d2" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">POCKET STEREO</text>
+ <circle cx="318" cy="71" r="9" fill="url(#chrome)"/>
+ <circle id="ledDot" cx="318" cy="71" r="5.5" fill="#4a1a10"/>
+</g>
+
+<!-- door -->
+<g id="door">
+ <rect x="28" y="126" width="304" height="296" rx="20" fill="#000" opacity=".35" transform="translate(0,3)"/>
+ <rect x="28" y="126" width="304" height="296" rx="20" fill="url(#smoke)"/>
+ <rect x="29" y="127" width="302" height="294" rx="19" fill="none" stroke="#fff" stroke-opacity=".12"/>
+ <!-- open tab -->
+ <path d="M150 126 h60 a6 6 0 0 1 -6 8 h-48 a6 6 0 0 1 -6 -8z" fill="#000" opacity=".45"/>
+ <text x="180" y="150" font-size="10" font-weight="700" letter-spacing="1.5" fill="#fff" opacity=".5" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">▲ OPEN</text>
+ <!-- cassette -->
+ <g id="cass" transform="translate(38,170)">
+  <rect width="284" height="180" rx="10" fill="url(#cshell)"/>
+  <rect x="0.5" y="0.5" width="283" height="179" rx="9.5" fill="none" stroke="#000" stroke-opacity=".25"/>
+  <!-- grip ribs -->
+  <g fill="#000" opacity=".12"><rect x="6" y="40" width="3" height="60" rx="1.5"/><rect x="12" y="40" width="3" height="60" rx="1.5"/><rect x="269" y="40" width="3" height="60" rx="1.5"/><rect x="275" y="40" width="3" height="60" rx="1.5"/></g>
+  <!-- label -->
+  <rect x="22" y="12" width="240" height="112" rx="5" fill="#fbf7ef"/>
+  <rect x="22" y="12" width="240" height="22" rx="5" fill="#2f6d8f"/><rect x="22" y="26" width="240" height="8" fill="#2f6d8f"/>
+  <rect x="22" y="34" width="240" height="3" fill="#f2c14e"/>
+  <text x="32" y="28" font-size="12" font-weight="900" fill="#fff" font-family="-apple-system,system-ui,sans-serif">A</text>
+  <text x="252" y="28" font-size="9" font-weight="700" fill="#fff" text-anchor="end" letter-spacing=".5" font-family="-apple-system,system-ui,sans-serif">C60 · HIGH BIAS</text>
+  <g stroke="#c9c0b0" stroke-width=".8"><line x1="32" y1="56" x2="252" y2="56"/><line x1="32" y1="116" x2="252" y2="116"/></g>
+  <text id="tTitle" x="142" y="52" font-size="17" fill="#23408a" text-anchor="middle" font-family="Noteworthy,'Marker Felt','Comic Sans MS',cursive">Night drive</text>
+  <text id="tArtist" x="142" y="72" font-size="11" fill="#23408a" opacity=".85" text-anchor="middle" font-family="Noteworthy,'Marker Felt','Comic Sans MS',cursive">The Example Band</text>
+  <!-- window -->
+  <rect x="74" y="78" width="136" height="44" rx="22" fill="#1a1412"/>
+  <g clip-path="url(#winClip)" transform="translate(-38,-170)">
+   <circle id="packL" cx="141" cy="270" r="30" fill="url(#tape)"/>
+   <circle id="packR" cx="219" cy="270" r="15" fill="url(#tape)"/>
+  </g>
+  <g id="reelL" transform="translate(103,100)"></g>
+  <g id="reelR" transform="translate(181,100)"></g>
+  <rect x="128" y="88" width="28" height="24" rx="2" fill="#0d0a09" opacity=".55"/>
+  <rect x="74" y="78" width="136" height="44" rx="22" fill="none" stroke="#000" stroke-opacity=".5" stroke-width="1.5"/>
+  <!-- bottom bridge -->
+  <path d="M62 180 L74 142 H210 L222 180 Z" fill="#d7d1c4" stroke="#000" stroke-opacity=".2"/>
+  <path d="M80 168 H204" stroke="#4a2a1a" stroke-width="3"/>
+  <g fill="#3a3632"><circle cx="96" cy="160" r="4"/><circle cx="188" cy="160" r="4"/><rect x="124" y="154" width="9" height="9" rx="1.5"/><rect x="151" y="154" width="9" height="9" rx="1.5"/></g>
+  <!-- screws -->
+  <g id="cscrews"></g>
+ </g>
+ <!-- reflection + hinge + print -->
+ <rect x="28" y="126" width="304" height="296" rx="20" fill="url(#streak)"/>
+ <rect x="40" y="356" width="280" height="1" fill="#fff" opacity=".08"/>
+ <text x="44" y="378" font-size="11" font-weight="700" letter-spacing="1" fill="#fff" opacity=".55" font-family="-apple-system,system-ui,sans-serif">AUTO REVERSE</text>
+ <g id="arrows" transform="translate(276,374)"><path id="arL" d="M0 0 l9 -6 v12z" fill="#ffd447" opacity=".25"/><path id="arR" d="M26 0 l-9 -6 v12z" fill="#ffd447" opacity=".25"/></g>
+  <rect x="60" y="398" width="240" height="10" rx="5" fill="#000" opacity=".5"/>
+ <rect x="62" y="399" width="236" height="4" rx="2" fill="url(#aluH)" opacity=".8"/>
+</g>
+
+<!-- control plate -->
+<g>
+ <rect x="28" y="440" width="304" height="166" rx="20" fill="url(#alu)"/>
+ <rect x="28" y="440" width="304" height="166" rx="20" fill="url(#brush)"/>
+ <rect x="28.5" y="440.5" width="303" height="165" rx="19.5" fill="none" stroke="#fff" stroke-opacity=".7"/>
+ <rect x="28" y="440" width="304" height="166" rx="20" fill="none" stroke="#000" stroke-opacity=".25" transform="translate(0,1)"/>
+ <!-- time window -->
+ <rect x="44" y="456" width="272" height="46" rx="8" fill="url(#amber)"/>
+ <rect x="44" y="456" width="272" height="46" rx="8" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="1.5"/>
+ <text id="time" x="58" y="486" font-size="20" font-weight="600" fill="#ffb347" font-family="ui-monospace,Menlo,monospace">1:12</text>
+ <text id="len" x="302" y="486" font-size="13" fill="#ffb347" opacity=".7" text-anchor="end" font-family="ui-monospace,Menlo,monospace">/ 3:48</text>
+ <rect x="120" y="476" width="120" height="4" rx="2" fill="#ffb347" opacity=".18"/>
+ <rect id="prog" x="120" y="476" width="38" height="4" rx="2" fill="#ffb347"/>
+ <!-- phones -->
+ <circle cx="70" cy="552" r="17" fill="url(#chrome)"/>
+ <circle cx="70" cy="552" r="11" fill="#1a1110"/>
+ <circle cx="70" cy="552" r="5" fill="#000"/>
+ <text x="70" y="589" font-size="10" font-weight="700" letter-spacing="1" fill="#4a463f" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">PHONES</text>
+ <!-- tape type switch -->
+ <rect x="118" y="542" width="96" height="20" rx="10" fill="#2a2826"/>
+ <rect id="sw" x="120" y="544" width="32" height="16" rx="8" fill="url(#aluH)"/>
+ <g font-size="9" font-weight="700" fill="#4a463f" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif"><text x="136" y="580">NORM</text><text x="166" y="580">CrO₂</text><text x="196" y="580">METAL</text></g>
+ <text x="166" y="593" font-size="9" fill="#4a463f" opacity=".7" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">tape type</text>
+ <!-- skip buttons -->
+ <g id="skip">
+  <circle cx="254" cy="552" r="18" fill="url(#aluH)" stroke="#000" stroke-opacity=".3"/>
+  <path d="M246 552 l8 -6 v12z M256 552 l8 -6 v12z" fill="#3a3631"/>
+  <circle cx="298" cy="552" r="18" fill="url(#aluH)" stroke="#000" stroke-opacity=".3"/>
+  <path d="M306 552 l-8 -6 v12z M296 552 l-8 -6 v12z" fill="#3a3631"/>
+ </g>
+</g>
+
+<!-- shell screws -->
+<g id="screws"></g>
+</svg>
+<div class="hint">Design preview of the iPhone app. Tap the top keys, the door or the tape-type switch. Sample track shown.</div>
+</div>
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e};
+
+// screws
+const screw=(g,x,y,r)=>{el('circle',{cx:x,cy:y,r,fill:'url(#chrome)'},g);el('path',{d:`M${x-r*.6} ${y}h${r*1.2}M${x} ${y-r*.6}v${r*1.2}`,stroke:'#3a3632','stroke-width':r*.28},g)};
+[[30,54],[330,54],[30,614],[330,614]].forEach(([x,y])=>screw($('screws'),x,y,4.5));
+[[10,10],[274,10],[10,170],[274,170],[142,172]].forEach(([x,y])=>screw($('cscrews'),x,y,3.2));
+
+// keys
+const keys=[{x:38,w:86,label:'STOP·EJECT',sym:'stop'},{x:130,w:56,label:'REW',sym:'rew'},{x:192,w:56,label:'FF',sym:'ff'},{x:254,w:68,label:'PLAY',sym:'play',acc:1}];
+const symPath={stop:'M-5 -5h10v10h-10z',rew:'M0 0l8 -6v12z M-9 0l8 -6v12z',ff:'M0 0l-8 -6v12z M9 0l-8 -6v12z',play:'M-5 -7l12 7l-12 7z'};
+keys.forEach(k=>{
+ const g=el('g',{class:'hit',id:'k_'+k.sym},$('keys'));
+ el('rect',{x:k.x,y:6,width:k.w,height:40,rx:7,fill:'url(#aluH)'},g);
+ el('rect',{x:k.x,y:6,width:k.w,height:6,rx:3,fill:'#fff',opacity:.5},g);
+ el('rect',{x:k.x+.5,y:6.5,width:k.w-1,height:39,rx:6.5,fill:'none',stroke:'#000','stroke-opacity':.3},g);
+ el('path',{d:symPath[k.sym],transform:`translate(${k.x+k.w/2},24)`,fill:k.acc?'#a5361f':'#3a3631'},g);
+ g.dataset.rest=0;
+});
+// key labels printed on shell (drawn above shell later)
+const kl=el('g',{},$('p'));
+keys.forEach(k=>el('text',{x:k.x+k.w/2,y:50,'font-size':8,'font-weight':700,'letter-spacing':.8,fill:'#f6e3d2',opacity:.8,'text-anchor':'middle','font-family':'-apple-system,system-ui,sans-serif'},kl).textContent=k.label);
+
+// thumbwheel
+const wg=$('wheel');
+el('rect',{x:338,y:206,width:22,height:150,rx:7,fill:'url(#aluH)'},wg);
+const ribs=el('g',{},wg);
+el('rect',{x:338,y:206,width:22,height:150,rx:7,fill:'url(#bevel)',opacity:.6},wg);
+const wlab=el('g',{},$('p'));
+el('text',{x:0,y:0,transform:'translate(344,372) rotate(-90)','font-size':8,'font-weight':700,'letter-spacing':1,fill:'#f6e3d2',opacity:.8,'text-anchor':'end','font-family':'-apple-system,system-ui,sans-serif'},wlab).textContent='HISS';
+
+// reel hub
+function reel(g){
+ el('circle',{r:13,fill:'#f7f4ee'},g);el('circle',{r:13,fill:'none',stroke:'#000','stroke-opacity':.25},g);
+ el('circle',{r:7,fill:'#1d1b19'},g);
+ const t=el('g',{},g);for(let i=0;i<6;i++)el('rect',{x:-1.6,y:-7.4,width:3.2,height:3.2,fill:'#f7f4ee',transform:`rotate(${i*60})`},t);
+ return t;
+}
+const hubL=reel($('reelL')),hubR=reel($('reelR'));
+
+let playing=false,seek=0,t=72,dur=228,aL=0,aR=0,speed=0,wheel=.3,phase=0,last=performance.now();
+function press(sym){
+ if(sym==='play'){playing=true;seek=0}
+ else if(sym==='stop'){playing=false;seek=0}
+ else{const d=sym==='ff'?1:-1;seek=seek===d?0:d;playing=false}
+}
+keys.forEach(k=>$('k_'+k.sym).addEventListener('click',()=>press(k.sym)));
+$('door').addEventListener('click',()=>{$('door').style.transition='transform .3s';$('door').style.transformOrigin='180px 422px';$('door').style.transform='perspective(900px) rotateX(-24deg)';setTimeout(()=>$('door').style.transform='',650)});
+let sw=0;$('sw').parentNode.addEventListener('click',()=>{sw=(sw+1)%3;$('sw').setAttribute('x',120+sw*30)});
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function frame(now){
+ const dt=Math.min(.1,(now-last)/1000);last=now;
+ const target=seek?seek*9:(playing?1:0);speed+=(target-speed)*Math.min(1,dt*6);
+ t=Math.max(0,Math.min(dur,t+speed*dt));
+ const p=t/dur,rmin=14,rmax=31,A=rmax*rmax-rmin*rmin,rl=Math.sqrt(rmin*rmin+A*(1-p)),rr=Math.sqrt(rmin*rmin+A*p);
+ $('packL').setAttribute('r',rl);$('packR').setAttribute('r',rr);
+ aL-=60*speed*dt/rl*57.3;aR-=60*speed*dt/rr*57.3;
+ hubL.setAttribute('transform',`rotate(${aL})`);hubR.setAttribute('transform',`rotate(${aR})`);
+ $('time').textContent=fmt(t);$('len').textContent='/ '+fmt(dur);$('prog').setAttribute('width',120*p);
+ $('ledDot').setAttribute('fill',playing||seek?'url(#led)':'#4a1a10');
+ $('arR').setAttribute('opacity',playing||seek>0?1:.25);$('arL').setAttribute('opacity',seek<0?1:.25);
+ keys.forEach(k=>{const down=(k.sym==='play'&&playing)||(k.sym==='ff'&&seek>0)||(k.sym==='rew'&&seek<0);$('k_'+k.sym).setAttribute('transform',`translate(0,${down?14:0})`)});
+ // wheel ribs
+ ribs.innerHTML='';const turn=wheel*14+t*0;
+ for(let i=-20;i<=20;i++){const a=(i+(turn%1))*.16;if(Math.abs(a)>=Math.PI/2)continue;const y=281-Math.sin(a)*75;el('rect',{x:340,y:y-.8,width:18,height:1.6,fill:'#000',opacity:.15+.45*Math.cos(a)},ribs)}
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
