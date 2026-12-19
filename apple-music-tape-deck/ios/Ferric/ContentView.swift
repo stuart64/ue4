@@ -56,14 +56,15 @@ struct ContentView: View {
                 HStack { Spacer(); skinSwitch }
                 gates
                 PocketView(showLibrary: $showLibrary, doorOpen: showLibrary)
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 12)
                 messageLine
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
         }
         .background(
-            RadialGradient(colors: [Color(hex: 0x3A3D42), Color(hex: 0x111214)], center: UnitPoint(x: 0.5, y: 0.3), startRadius: 0, endRadius: 520)
+            RadialGradient(colors: [Color(hex: 0x34302D), Color(hex: 0x151312)], center: UnitPoint(x: 0.5, y: 0.18), startRadius: 0, endRadius: 560)
                 .ignoresSafeArea()
         )
     }

@@ -2,7 +2,7 @@
 
 A native SwiftUI tape player for Apple Music, built on Apple's MusicKit framework. It has two looks, switched at the top of the screen:
 
-- **Pocket** (the default): a personal cassette player with a brick-red body, keys along the top edge (Stop/Eject, Rew, FF, Play), a smoked cassette door that tilts open when you load a tape, auto-reverse arrows, a ribbed thumbwheel on the side for hiss, and a Phones socket that picks the audio output (AirPods, Bluetooth, AirPlay).
+- **Pocket** (the default): a compact gunmetal personal cassette player, barely bigger than its tape. Soft-touch keys on the top edge (Stop, Rew, FF and a copper Play), a tinted glass door showing a clear-shell cassette that tilts open when you load a tape, a knurled side wheel for hiss, and a headphone socket that picks the audio output (AirPods, Bluetooth, AirPlay). The song, progress and tape type (Normal, Chrome, Metal: less hiss as you go) sit below the player. A web preview of this look is in `preview/pocket.html`.
 - **Deck**: the hi-fi cassette deck with VU meters, counter and piano keys.
 
 Both share:

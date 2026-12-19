@@ -3,18 +3,97 @@ import UIKit
 import AVKit
 import MusicKit
 
-/// "Ferric Pocket": an original personal cassette player look.
-/// Everything is drawn in a 360 × 648 design space (the same coordinates as preview/pocket.html)
-/// and scaled to the screen; invisible controls sit on top of the drawn keys, door, wheel and switches.
+/// "Ferric Pocket": an original compact personal cassette player look.
+/// The player is drawn in a 360 × 300 design space (the same coordinates as preview/pocket.html) and scaled to fit;
+/// invisible controls sit on top of the drawn keys, door, wheel and headphone socket.
+/// Song details and settings sit below the player as ordinary app UI.
 struct PocketView: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
     @Binding var showLibrary: Bool
     var doorOpen: Bool
 
+    var body: some View {
+        let f = deck.frame
+        VStack(alignment: .leading, spacing: 0) {
+            PocketPlayer(showLibrary: $showLibrary, doorOpen: doorOpen)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(f.title)
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(PocketArt.text)
+                    .lineLimit(2)
+                Text(f.artist)
+                    .font(.system(size: 17))
+                    .foregroundColor(PocketArt.textDim)
+                    .lineLimit(1)
+            }
+            .padding(.top, 26)
+
+            ProgressLine(progress: f.progress)
+                .padding(.top, 18)
+            HStack {
+                Text(PocketArt.clock(f.time))
+                Spacer()
+                Text("-" + PocketArt.clock(max(0, f.duration - f.time)))
+            }
+            .font(.system(size: 13).monospacedDigit())
+            .foregroundColor(PocketArt.textFaint)
+            .padding(.top, 6)
+
+            Text("Tape type")
+                .font(.system(size: 13))
+                .foregroundColor(PocketArt.textFaint)
+                .padding(.top, 22)
+            Picker("Tape type", selection: $deck.tapeType) {
+                Text("Normal").tag(0)
+                Text("Chrome").tag(1)
+                Text("Metal").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 8)
+
+            Button {
+                showLibrary = true
+            } label: {
+                Text("Load a tape")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .foregroundColor(Color(hex: 0x1B1816))
+                    .background(RoundedRectangle(cornerRadius: 14).fill(PocketArt.text))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 22)
+            .disabled(music.authStatus != .authorized)
+        }
+    }
+}
+
+private struct ProgressLine: View {
+    let progress: Double
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color(hex: 0x3A3532))
+                Capsule().fill(PocketArt.copper).frame(width: g.size.width * progress)
+            }
+        }
+        .frame(height: 4)
+        .accessibilityElement()
+        .accessibilityLabel("Progress")
+        .accessibilityValue("\(Int(progress * 100)) percent")
+    }
+}
+
+/// The drawn player with its touch targets.
+struct PocketPlayer: View {
+    @EnvironmentObject private var music: MusicController
+    @EnvironmentObject private var deck: DeckAnimator
+    @Binding var showLibrary: Bool
+    var doorOpen: Bool
     @State private var wheelStart: Double?
 
-    static let size = CGSize(width: 360, height: 648)
+    static let size = CGSize(width: 360, height: 300)
 
     var body: some View {
         let f = deck.frame
@@ -23,14 +102,14 @@ struct PocketView: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
-                    PocketArt.drawBody(&ctx, frame: f, hiss: deck.hissLevel, tapeType: deck.tapeType)
+                    PocketArt.drawPlayer(&ctx, frame: f, hiss: deck.hissLevel)
                 }
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
                     PocketArt.drawDoor(&ctx, frame: f)
                 }
-                .rotation3DEffect(.degrees(doorOpen ? -28 : 0), axis: (x: 1, y: 0, z: 0),
-                                  anchor: UnitPoint(x: 0.5, y: 422 / Self.size.height), perspective: 0.5)
+                .rotation3DEffect(.degrees(doorOpen ? -26 : 0), axis: (x: 1, y: 0, z: 0),
+                                  anchor: UnitPoint(x: 0.5, y: 252 / Self.size.height), perspective: 0.5)
                 .animation(.spring(response: 0.35, dampingFraction: 0.7), value: doorOpen)
 
                 controls(s: s, f: f)
@@ -39,11 +118,9 @@ struct PocketView: View {
         .aspectRatio(Self.size.width / Self.size.height, contentMode: .fit)
     }
 
-    // MARK: Touch targets over the drawing
-
     @ViewBuilder private func controls(s: CGFloat, f: DeckFrame) -> some View {
         ForEach(PocketArt.keys) { key in
-            hit(key.rect.insetBy(dx: 0, dy: -6), s: s, label: key.label) {
+            hit(key.rect.insetBy(dx: -1, dy: -10), s: s, label: key.label) {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                 switch key.id {
                 case .stop: if f.isPlaying || f.seek != 0 { music.stop() } else { showLibrary = true }
@@ -53,21 +130,21 @@ struct PocketView: View {
                 }
             }
         }
-        hit(CGRect(x: 28, y: 126, width: 304, height: 296), s: s, label: "Cassette door, \(f.title)") {
+        hit(CGRect(x: 34, y: 88, width: 292, height: 164), s: s, label: "Cassette door, \(f.title)") {
             showLibrary = true
         }
         .accessibilityHint("Opens the door to load a tape")
 
-        // Thumbwheel: drag up or down.
+        // Side wheel: drag up or down to set the hiss.
         Color.clear
             .contentShape(Rectangle())
-            .frame(width: 40 * s, height: 170 * s)
-            .position(x: 349 * s, y: 281 * s)
+            .frame(width: 40 * s, height: 110 * s)
+            .position(x: 342 * s, y: 131 * s)
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { g in
                         if wheelStart == nil { wheelStart = deck.hissLevel; UISelectionFeedbackGenerator().selectionChanged() }
-                        deck.hissLevel = min(1, max(0, (wheelStart ?? 0) - g.translation.height / (260 * s)))
+                        deck.hissLevel = min(1, max(0, (wheelStart ?? 0) - g.translation.height / (200 * s)))
                     }
                     .onEnded { _ in wheelStart = nil }
             )
@@ -78,19 +155,10 @@ struct PocketView: View {
                 deck.hissLevel = min(1, max(0, deck.hissLevel + (dir == .increment ? 0.1 : -0.1)))
             }
 
-        // Tape type switch: Normal, CrO2, Metal.
-        hit(CGRect(x: 112, y: 480, width: 108, height: 64), s: s, label: "Tape type, \(PocketArt.tapeTypes[deck.tapeType])") {
-            UISelectionFeedbackGenerator().selectionChanged()
-            deck.tapeType = (deck.tapeType + 1) % 3
-        }
-
-        hit(CGRect(x: 232, y: 474, width: 44, height: 44), s: s, label: "Previous track") { Task { await music.previous() } }
-        hit(CGRect(x: 276, y: 474, width: 44, height: 44), s: s, label: "Next track") { Task { await music.next() } }
-
-        // Phones socket picks the output (AirPods, Bluetooth, AirPlay).
+        // Headphone socket picks the audio output (AirPods, Bluetooth, AirPlay).
         RoutePicker()
-            .frame(width: 44 * s, height: 44 * s)
-            .position(x: 70 * s, y: 496 * s)
+            .frame(width: 44 * s, height: 30 * s)
+            .position(x: 49 * s, y: 66 * s)
             .accessibilityLabel("Audio output")
     }
 
@@ -110,265 +178,159 @@ enum PocketArt {
     struct Key: Identifiable { let id: KeyID; let rect: CGRect; let label: String; let caption: String }
 
     static let keys: [Key] = [
-        Key(id: .stop, rect: CGRect(x: 38, y: 6, width: 86, height: 40), label: "Stop or eject", caption: "STOP·EJECT"),
-        Key(id: .rew, rect: CGRect(x: 130, y: 6, width: 56, height: 40), label: "Rewind", caption: "REW"),
-        Key(id: .ff, rect: CGRect(x: 192, y: 6, width: 56, height: 40), label: "Fast forward", caption: "FF"),
-        Key(id: .play, rect: CGRect(x: 254, y: 6, width: 68, height: 40), label: "Play", caption: "PLAY"),
+        Key(id: .stop, rect: CGRect(x: 150, y: 44, width: 44, height: 22), label: "Stop or eject", caption: "STOP"),
+        Key(id: .rew, rect: CGRect(x: 198, y: 44, width: 36, height: 22), label: "Rewind", caption: "REW"),
+        Key(id: .ff, rect: CGRect(x: 238, y: 44, width: 36, height: 22), label: "Fast forward", caption: "FF"),
+        Key(id: .play, rect: CGRect(x: 278, y: 44, width: 48, height: 22), label: "Play", caption: "PLAY"),
     ]
-    static let tapeTypes = ["Normal", "Chrome", "Metal"]
 
     // Palette
-    static let shellHi = Color(hex: 0xC9503A), shellMid = Color(hex: 0xA5361F), shellLo = Color(hex: 0x6D1F12)
-    static let cream = Color(hex: 0xF6E3D2)
-    static let stripeA = Color(hex: 0xF2C14E), stripeB = Color(hex: 0xF08A4B), stripeC = Color(hex: 0xF4E6D2)
-    static let ink = Color(hex: 0x3A3631)
-    static let amberText = Color(hex: 0xFFB347)
-    static let labelBlue = Color(hex: 0x2F6D8F), labelInk = Color(hex: 0x23408A)
+    static let text = Color(hex: 0xEFE9E2), textDim = Color(hex: 0xB5ACA3), textFaint = Color(hex: 0x9B928A)
+    static let copper = Color(hex: 0xC8794A)
+    static let engrave = Color(hex: 0xD9D3CC)
+    static let tapeBrown = Color(hex: 0x3D2418)
 
-    static let aluV = Gradient(colors: [Color(hex: 0xECEAE5), Color(hex: 0xC9C5BC), Color(hex: 0xA7A298)])
-    static let aluH = Gradient(stops: [.init(color: Color(hex: 0x8F8A81), location: 0), .init(color: Color(hex: 0xF3F1EC), location: 0.35),
-                                      .init(color: Color(hex: 0xD6D2CA), location: 0.65), .init(color: Color(hex: 0x7D786F), location: 1)])
-    static let chrome = Gradient(stops: [.init(color: .white, location: 0), .init(color: Color(hex: 0xB9B6B0), location: 0.5),
-                                        .init(color: Color(hex: 0x55524D), location: 1)])
-    static let bevel = Gradient(stops: [.init(color: .white.opacity(0.45), location: 0), .init(color: .white.opacity(0), location: 0.5),
-                                       .init(color: .black.opacity(0), location: 0.5), .init(color: .black.opacity(0.5), location: 1)])
+    static let metal = Gradient(stops: [.init(color: Color(hex: 0x7A7672), location: 0), .init(color: Color(hex: 0x5D5955), location: 0.12),
+                                       .init(color: Color(hex: 0x46423F), location: 0.85), .init(color: Color(hex: 0x34312E), location: 1)])
+    static let keyGrad = Gradient(colors: [Color(hex: 0xCFCAC3), Color(hex: 0x8F8A84)])
+    static let copperGrad = Gradient(colors: [Color(hex: 0xE3A274), Color(hex: 0xA05A33)])
+    static let knurl = Gradient(colors: [Color(hex: 0x3B3835), Color(hex: 0xA9A49D), Color(hex: 0x3B3835)])
+    static let tape = Gradient(stops: [.init(color: Color(hex: 0x3D2418), location: 0.5), .init(color: Color(hex: 0x25150D), location: 0.92),
+                                      .init(color: Color(hex: 0x160C07), location: 1)])
 
-    static func font(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font { .system(size: size, weight: weight) }
+    static func caps(_ s: String, _ size: CGFloat, _ weight: Font.Weight = .semibold, tracking: CGFloat = 1, opacity: Double = 0.55) -> Text {
+        Text(s).font(.system(size: size, weight: weight)).tracking(tracking).foregroundColor(engrave.opacity(opacity))
+    }
 
-    // MARK: Body, keys, wheel, plate
-
-    static func drawBody(_ ctx: inout GraphicsContext, frame f: DeckFrame, hiss: Double, tapeType: Int) {
-        // Floor shadow
+    /// Body, keys, wheel and engraving (everything except the door).
+    static func drawPlayer(_ ctx: inout GraphicsContext, frame f: DeckFrame, hiss: Double) {
         ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 9))
-            l.fill(Path(ellipseIn: CGRect(x: 30, y: 632, width: 300, height: 20)), with: .color(.black.opacity(0.55)))
+            l.addFilter(.blur(radius: 10))
+            l.fill(Path(ellipseIn: CGRect(x: 30, y: 281, width: 300, height: 18)), with: .color(.black.opacity(0.6)))
         }
 
-        // Keys sit behind the shell and drop into it when latched.
+        // Side wheel, behind the right edge
+        let wheel = CGRect(x: 332, y: 96, width: 14, height: 70)
+        ctx.fill(Path(roundedRect: wheel, cornerRadius: 5), with: .linearGradient(knurl, startPoint: CGPoint(x: 332, y: 0), endPoint: CGPoint(x: 346, y: 0)))
+        let turn = (hiss * 10).truncatingRemainder(dividingBy: 1)
+        for i in -12...12 {
+            let a = (Double(i) + turn) * 0.22
+            guard abs(a) < .pi / 2 else { continue }
+            let y = 131 - sin(a) * 35
+            ctx.fill(Path(CGRect(x: 333, y: y - 0.6, width: 12, height: 1.2)), with: .color(.black.opacity(0.2 + 0.45 * cos(a))))
+        }
+
+        // Keys, behind the top edge; a latched key sits lower.
         for key in keys {
             let down = (key.id == .play && f.isPlaying) || (key.id == .ff && f.seek > 0) || (key.id == .rew && f.seek < 0)
-            let r = key.rect.offsetBy(dx: 0, dy: down ? 14 : 0)
-            let cap = Path(roundedRect: r, cornerRadius: 7)
-            ctx.fill(cap, with: .linearGradient(aluH, startPoint: CGPoint(x: r.minX, y: 0), endPoint: CGPoint(x: r.maxX, y: 0)))
-            ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY, width: r.width, height: 6), cornerRadius: 3), with: .color(.white.opacity(0.5)))
-            ctx.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 6.5), with: .color(.black.opacity(0.3)), lineWidth: 1)
-            ctx.fill(symbol(key.id, at: CGPoint(x: r.midX, y: r.minY + 18)), with: .color(key.id == .play ? shellMid : ink))
+            let r = key.rect.offsetBy(dx: 0, dy: down ? 8 : 0)
+            let isPlay = key.id == .play
+            ctx.fill(Path(roundedRect: r, cornerRadius: 5),
+                     with: .linearGradient(isPlay ? copperGrad : keyGrad, startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
+            ctx.fill(Path(roundedRect: CGRect(x: r.minX + 1, y: r.minY + 1, width: r.width - 2, height: 3), cornerRadius: 1.5), with: .color(.white.opacity(0.45)))
+            ctx.fill(symbol(key.id, at: CGPoint(x: r.midX, y: r.minY + 9)),
+                     with: .color((isPlay ? Color(hex: 0x5A2A12) : Color(hex: 0x3A3633)).opacity(0.85)))
         }
 
-        // Thumbwheel, also behind the shell edge.
-        let wheel = CGRect(x: 338, y: 206, width: 22, height: 150)
-        ctx.fill(Path(roundedRect: wheel, cornerRadius: 7), with: .linearGradient(aluH, startPoint: CGPoint(x: 338, y: 0), endPoint: CGPoint(x: 360, y: 0)))
-        let turn = hiss * 14
-        for i in -20...20 {
-            let a = (Double(i) + turn.truncatingRemainder(dividingBy: 1)) * 0.16
-            guard abs(a) < .pi / 2 else { continue }
-            let y = 281 - sin(a) * 75
-            ctx.fill(Path(CGRect(x: 340, y: y - 0.8, width: 18, height: 1.6)), with: .color(.black.opacity(0.15 + 0.45 * cos(a))))
-        }
-        ctx.fill(Path(roundedRect: wheel, cornerRadius: 7), with: .linearGradient(bevel, startPoint: CGPoint(x: 338, y: 206), endPoint: CGPoint(x: 360, y: 356)))
-
-        // Shell
-        let shellRect = CGRect(x: 10, y: 34, width: 340, height: 600)
-        let shell = Path(roundedRect: shellRect, cornerRadius: 36)
-        ctx.fill(shell, with: .linearGradient(Gradient(stops: [.init(color: shellHi, location: 0), .init(color: shellMid, location: 0.55), .init(color: shellLo, location: 1)]),
-                                              startPoint: CGPoint(x: 10, y: 34), endPoint: CGPoint(x: 130, y: 634)))
-        ctx.stroke(Path(roundedRect: shellRect.insetBy(dx: 1, dy: 1), cornerRadius: 35),
-                   with: .linearGradient(bevel, startPoint: CGPoint(x: 10, y: 34), endPoint: CGPoint(x: 350, y: 634)), lineWidth: 2.5)
-        ctx.stroke(Path(roundedRect: shellRect.insetBy(dx: 8, dy: 8), cornerRadius: 30), with: .color(.black.opacity(0.18)), lineWidth: 1)
-
-        // Key captions and wheel caption printed on the shell
-        for key in keys {
-            ctx.draw(Text(key.caption).font(font(8)).tracking(0.8).foregroundColor(cream.opacity(0.8)), at: CGPoint(x: key.rect.midX, y: 47))
-        }
+        // Body
+        let bodyRect = CGRect(x: 20, y: 58, width: 320, height: 216)
+        let body = Path(roundedRect: bodyRect, cornerRadius: 16)
+        ctx.fill(body, with: .linearGradient(metal, startPoint: CGPoint(x: 0, y: 58), endPoint: CGPoint(x: 0, y: 274)))
         ctx.drawLayer { l in
-            l.translateBy(x: 344, y: 372)
-            l.rotate(by: .degrees(-90))
-            l.draw(Text("HISS").font(font(8)).tracking(1).foregroundColor(cream.opacity(0.8)), at: .zero, anchor: .trailing)
+            l.clip(to: body)
+            var y = 58.0
+            while y < 274 { l.fill(Path(CGRect(x: 20, y: y, width: 320, height: 1)), with: .color(.white.opacity(0.05))); y += 2 }
+            l.fill(Path(CGRect(x: 20, y: 58, width: 320, height: 10)),
+                   with: .linearGradient(Gradient(colors: [Color(hex: 0x9A958F), Color(hex: 0x6F6A65)]), startPoint: CGPoint(x: 0, y: 58), endPoint: CGPoint(x: 0, y: 68)))
+            l.fill(Path(CGRect(x: 20, y: 67, width: 320, height: 1)), with: .color(.black.opacity(0.35)))
+            l.fill(Path(bodyRect), with: .linearGradient(Gradient(stops: [.init(color: .black.opacity(0.35), location: 0), .init(color: .clear, location: 0.04),
+                                                                         .init(color: .clear, location: 0.96), .init(color: .black.opacity(0.4), location: 1)]),
+                                                        startPoint: CGPoint(x: 20, y: 0), endPoint: CGPoint(x: 340, y: 0)))
         }
+        ctx.stroke(Path(roundedRect: bodyRect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 15.5), with: .color(.white.opacity(0.14)), lineWidth: 1)
 
-        // Stripes and logo
-        for (i, c) in [stripeA, stripeB, stripeC].enumerated() {
-            ctx.fill(Path(CGRect(x: 10, y: 92 + Double(i) * 7, width: 340, height: 4)), with: .color(c))
-        }
-        let logo = Text("FERRIC").font(.system(size: 30, weight: .black)).tracking(2)
-        ctx.draw(logo.foregroundColor(.black.opacity(0.35)), at: CGPoint(x: 34, y: 80), anchor: .bottomLeading)
-        ctx.draw(logo.foregroundColor(cream), at: CGPoint(x: 33, y: 79), anchor: .bottomLeading)
-        ctx.fill(Path(roundedRect: CGRect(x: 168, y: 60, width: 96, height: 22), cornerRadius: 11), with: .color(.black.opacity(0.22)))
-        ctx.draw(Text("POCKET STEREO").font(font(11)).tracking(1).foregroundColor(cream), at: CGPoint(x: 216, y: 71))
-        circle(&ctx, CGPoint(x: 318, y: 71), 9, .radialGradient(chrome, center: CGPoint(x: 314, y: 67), startRadius: 0, endRadius: 11))
+        // Headphone socket and captions
+        ctx.fill(Path(roundedRect: CGRect(x: 38, y: 60, width: 22, height: 6), cornerRadius: 3), with: .color(Color(hex: 0x1A1817)))
+        ctx.draw(caps("PHONES", 7), at: CGPoint(x: 49, y: 78))
+        for key in keys { ctx.draw(caps(key.caption, 6.5), at: CGPoint(x: key.rect.midX, y: 78)) }
+
+        // Engraving along the bottom, and the play light
+        ctx.draw(caps("FERRIC", 9, .bold, tracking: 3, opacity: 0.7), at: CGPoint(x: 36, y: 263), anchor: .leading)
+        ctx.draw(caps("STEREO CASSETTE PLAYER", 7, .medium, tracking: 1.2, opacity: 0.45), at: CGPoint(x: 94, y: 263.5), anchor: .leading)
+        ctx.draw(caps("BATT", 7, opacity: 0.45), at: CGPoint(x: 310, y: 263.5), anchor: .trailing)
         let lit = f.isPlaying || f.seek != 0
-        circle(&ctx, CGPoint(x: 318, y: 71), 5.5, lit
-               ? GraphicsContext.Shading.radialGradient(Gradient(colors: [Color(hex: 0xFFF6C8), Color(hex: 0xFFD447), Color(hex: 0xB37A00)]), center: CGPoint(x: 316, y: 69), startRadius: 0, endRadius: 7)
-               : GraphicsContext.Shading.color(Color(hex: 0x4A1A10)))
         if lit {
             ctx.drawLayer { l in
-                l.addFilter(.blur(radius: 4))
-                l.fill(Path(ellipseIn: CGRect(x: 310, y: 63, width: 16, height: 16)), with: .color(Color(hex: 0xFFD447).opacity(0.6)))
+                l.addFilter(.blur(radius: 3))
+                l.fill(Path(ellipseIn: CGRect(x: 313, y: 258, width: 10, height: 10)), with: .color(Color(hex: 0xFF7A3D).opacity(0.8)))
             }
         }
-
-        drawPlate(&ctx, frame: f, tapeType: tapeType)
-
-        for p in [CGPoint(x: 30, y: 54), CGPoint(x: 330, y: 54), CGPoint(x: 30, y: 614), CGPoint(x: 330, y: 614)] {
-            screw(&ctx, p, 4.5)
-        }
-    }
-
-    static func drawPlate(_ ctx: inout GraphicsContext, frame f: DeckFrame, tapeType: Int) {
-        let r = CGRect(x: 28, y: 440, width: 304, height: 166)
-        let plate = Path(roundedRect: r, cornerRadius: 20)
-        ctx.stroke(plate.offsetBy(dx: 0, dy: 1), with: .color(.black.opacity(0.25)), lineWidth: 1)
-        ctx.fill(plate, with: .linearGradient(aluV, startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
+        ctx.fill(Path(ellipseIn: CGRect(x: 315.4, y: 260.4, width: 5.2, height: 5.2)), with: .color(lit ? Color(hex: 0xFF7A3D) : Color(hex: 0x3A1D12)))
         ctx.drawLayer { l in
-            l.clip(to: plate)
-            var x = r.minX
-            while x < r.maxX {
-                l.fill(Path(CGRect(x: x, y: r.minY, width: 1, height: r.height)), with: .color(.white.opacity(0.10)))
-                x += 3
-            }
-        }
-        ctx.stroke(Path(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 19.5), with: .color(.white.opacity(0.7)), lineWidth: 1)
-
-        // Time window
-        let win = Path(roundedRect: CGRect(x: 44, y: 456, width: 272, height: 46), cornerRadius: 8)
-        ctx.fill(win, with: .linearGradient(Gradient(colors: [Color(hex: 0x1A0F08), Color(hex: 0x2A1A0E)]), startPoint: CGPoint(x: 0, y: 456), endPoint: CGPoint(x: 0, y: 502)))
-        ctx.stroke(win, with: .color(.black.opacity(0.6)), lineWidth: 1.5)
-        ctx.draw(Text(clock(f.time)).font(.system(size: 20, weight: .semibold, design: .monospaced)).foregroundColor(amberText),
-                 at: CGPoint(x: 58, y: 479), anchor: .leading)
-        ctx.draw(Text("/ " + clock(f.duration)).font(.system(size: 13, design: .monospaced)).foregroundColor(amberText.opacity(0.7)),
-                 at: CGPoint(x: 302, y: 480), anchor: .trailing)
-        ctx.fill(Path(roundedRect: CGRect(x: 120, y: 476, width: 120, height: 4), cornerRadius: 2), with: .color(amberText.opacity(0.18)))
-        ctx.fill(Path(roundedRect: CGRect(x: 120, y: 476, width: 120 * f.progress, height: 4), cornerRadius: 2), with: .color(amberText))
-
-        // Phones socket
-        circle(&ctx, CGPoint(x: 70, y: 552), 17, .radialGradient(chrome, center: CGPoint(x: 63, y: 546), startRadius: 0, endRadius: 22))
-        circle(&ctx, CGPoint(x: 70, y: 552), 11, .color(Color(hex: 0x1A1110)))
-        circle(&ctx, CGPoint(x: 70, y: 552), 5, .color(.black))
-        ctx.draw(Text("PHONES").font(font(10)).tracking(1).foregroundColor(Color(hex: 0x4A463F)), at: CGPoint(x: 70, y: 586))
-
-        // Tape type switch
-        ctx.fill(Path(roundedRect: CGRect(x: 118, y: 542, width: 96, height: 20), cornerRadius: 10), with: .color(Color(hex: 0x2A2826)))
-        let knob = CGRect(x: 120 + Double(tapeType) * 30, y: 544, width: 32, height: 16)
-        ctx.fill(Path(roundedRect: knob, cornerRadius: 8), with: .linearGradient(aluH, startPoint: CGPoint(x: knob.minX, y: 0), endPoint: CGPoint(x: knob.maxX, y: 0)))
-        for (i, name) in ["NORM", "CrO₂", "METAL"].enumerated() {
-            ctx.draw(Text(name).font(font(9)).foregroundColor(Color(hex: 0x4A463F).opacity(i == tapeType ? 1 : 0.6)),
-                     at: CGPoint(x: 136 + Double(i) * 30, y: 577))
-        }
-        ctx.draw(Text("tape type").font(.system(size: 9)).foregroundColor(Color(hex: 0x4A463F).opacity(0.7)), at: CGPoint(x: 166, y: 590))
-
-        // Skip buttons
-        for (cx, forward) in [(254.0, false), (298.0, true)] {
-            let c = CGPoint(x: cx, y: 552)
-            circle(&ctx, c, 18, .linearGradient(aluH, startPoint: CGPoint(x: cx - 18, y: 0), endPoint: CGPoint(x: cx + 18, y: 0)))
-            ctx.stroke(Path(ellipseIn: CGRect(x: cx - 18, y: 534, width: 36, height: 36)), with: .color(.black.opacity(0.3)), lineWidth: 1)
-            ctx.fill(symbol(forward ? .ff : .rew, at: c), with: .color(ink))
+            l.translateBy(x: 352, y: 112)
+            l.rotate(by: .degrees(90))
+            l.draw(caps("HISS", 6.5, opacity: 0.5), at: .zero, anchor: .leading)
         }
     }
 
-    // MARK: Door and cassette
-
+    /// Door, glass and the clear-shell cassette behind it.
     static func drawDoor(_ ctx: inout GraphicsContext, frame f: DeckFrame) {
-        let doorRect = CGRect(x: 28, y: 126, width: 304, height: 296)
-        let door = Path(roundedRect: doorRect, cornerRadius: 20)
-        ctx.fill(door.offsetBy(dx: 0, dy: 3), with: .color(.black.opacity(0.35)))
-        ctx.fill(door, with: .linearGradient(Gradient(colors: [Color(hex: 0x3B2F2C, opacity: 0.93), Color(hex: 0x0F0B0A, opacity: 0.97)]),
-                                             startPoint: CGPoint(x: 0, y: 126), endPoint: CGPoint(x: 0, y: 422)))
-        ctx.stroke(Path(roundedRect: doorRect.insetBy(dx: 1, dy: 1), cornerRadius: 19), with: .color(.white.opacity(0.12)), lineWidth: 1)
+        let doorRect = CGRect(x: 34, y: 88, width: 292, height: 164)
+        let door = Path(roundedRect: doorRect, cornerRadius: 9)
+        ctx.fill(door, with: .color(Color(hex: 0x141211)))
+        ctx.stroke(Path(roundedRect: doorRect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 8.5), with: .color(.black.opacity(0.6)), lineWidth: 1)
 
-        // Open tab
-        var tab = Path()
-        tab.move(to: CGPoint(x: 150, y: 126)); tab.addLine(to: CGPoint(x: 210, y: 126))
-        tab.addQuadCurve(to: CGPoint(x: 204, y: 134), control: CGPoint(x: 210, y: 134))
-        tab.addLine(to: CGPoint(x: 156, y: 134))
-        tab.addQuadCurve(to: CGPoint(x: 150, y: 126), control: CGPoint(x: 150, y: 134))
-        ctx.fill(tab, with: .color(.black.opacity(0.45)))
-        ctx.draw(Text("▲ OPEN").font(font(10)).tracking(1.5).foregroundColor(.white.opacity(0.5)), at: CGPoint(x: 180, y: 146))
-
+        // Clear shell with the tape packs showing through it
+        let shellRect = CGRect(x: 46, y: 98, width: 268, height: 144)
+        let shell = Path(roundedRect: shellRect, cornerRadius: 7)
+        // The animator's pack radii run 19…42; this cassette's run 13…44.
+        let rl = 13 + (f.packL - 19) / 23 * 31, rr = 13 + (f.packR - 19) / 23 * 31
         ctx.drawLayer { l in
-            l.translateBy(x: 38, y: 170)
-            drawCassette(&l, frame: f)
-        }
-
-        // Reflection streak
-        ctx.fill(door, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.42), .init(color: .white.opacity(0.16), location: 0.47),
-                                                               .init(color: .white.opacity(0.04), location: 0.55), .init(color: .white.opacity(0), location: 0.6)]),
-                                             startPoint: CGPoint(x: 28, y: 126), endPoint: CGPoint(x: 332, y: 422)))
-
-        ctx.fill(Path(CGRect(x: 40, y: 356, width: 280, height: 1)), with: .color(.white.opacity(0.08)))
-        ctx.draw(Text("AUTO REVERSE").font(font(11)).tracking(1).foregroundColor(.white.opacity(0.55)), at: CGPoint(x: 44, y: 374), anchor: .leading)
-        let amber = Color(hex: 0xFFD447)
-        var left = Path(); left.move(to: CGPoint(x: 276, y: 374)); left.addLine(to: CGPoint(x: 285, y: 368)); left.addLine(to: CGPoint(x: 285, y: 380)); left.closeSubpath()
-        var right = Path(); right.move(to: CGPoint(x: 302, y: 374)); right.addLine(to: CGPoint(x: 293, y: 368)); right.addLine(to: CGPoint(x: 293, y: 380)); right.closeSubpath()
-        ctx.fill(left, with: .color(amber.opacity(f.seek < 0 ? 1 : 0.25)))
-        ctx.fill(right, with: .color(amber.opacity(f.isPlaying || f.seek > 0 ? 1 : 0.25)))
-
-        // Hinge
-        ctx.fill(Path(roundedRect: CGRect(x: 60, y: 398, width: 240, height: 10), cornerRadius: 5), with: .color(.black.opacity(0.5)))
-        ctx.fill(Path(roundedRect: CGRect(x: 62, y: 399, width: 236, height: 4), cornerRadius: 2),
-                 with: .linearGradient(aluH, startPoint: CGPoint(x: 62, y: 0), endPoint: CGPoint(x: 298, y: 0)))
-    }
-
-    /// Cassette in its own 284 × 180 space.
-    static func drawCassette(_ ctx: inout GraphicsContext, frame f: DeckFrame) {
-        let body = Path(roundedRect: CGRect(x: 0, y: 0, width: 284, height: 180), cornerRadius: 10)
-        ctx.fill(body, with: .linearGradient(Gradient(colors: [Color(hex: 0xE9E5DC), Color(hex: 0xC9C3B6)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: 180)))
-        ctx.stroke(Path(roundedRect: CGRect(x: 0.5, y: 0.5, width: 283, height: 179), cornerRadius: 9.5), with: .color(.black.opacity(0.25)), lineWidth: 1)
-        for x in [6.0, 12, 269, 275] {
-            ctx.fill(Path(roundedRect: CGRect(x: x, y: 40, width: 3, height: 60), cornerRadius: 1.5), with: .color(.black.opacity(0.12)))
-        }
-
-        // Label
-        ctx.fill(Path(roundedRect: CGRect(x: 22, y: 12, width: 240, height: 112), cornerRadius: 5), with: .color(Color(hex: 0xFBF7EF)))
-        ctx.fill(Path(roundedRect: CGRect(x: 22, y: 12, width: 240, height: 22), cornerRadius: 5), with: .color(labelBlue))
-        ctx.fill(Path(CGRect(x: 22, y: 26, width: 240, height: 8)), with: .color(labelBlue))
-        ctx.fill(Path(CGRect(x: 22, y: 34, width: 240, height: 3)), with: .color(stripeA))
-        ctx.draw(Text("A").font(.system(size: 12, weight: .black)).foregroundColor(.white), at: CGPoint(x: 32, y: 24), anchor: .leading)
-        ctx.draw(Text("C60 · HIGH BIAS").font(font(9)).tracking(0.5).foregroundColor(.white), at: CGPoint(x: 252, y: 24), anchor: .trailing)
-        for y in [56.0, 116] {
-            var line = Path(); line.move(to: CGPoint(x: 32, y: y)); line.addLine(to: CGPoint(x: 252, y: y))
-            ctx.stroke(line, with: .color(Color(hex: 0xC9C0B0)), lineWidth: 0.8)
-        }
-        ctx.draw(Text(String(f.title.prefix(28))).font(.custom("Noteworthy-Bold", size: 17)).foregroundColor(labelInk),
-                 at: CGPoint(x: 142, y: 52), anchor: .bottom)
-        ctx.draw(Text(String(f.artist.prefix(40))).font(.custom("Noteworthy-Light", size: 11)).foregroundColor(labelInk.opacity(0.85)),
-                 at: CGPoint(x: 142, y: 68))
-
-        // Window with tape packs and reels
-        let window = Path(roundedRect: CGRect(x: 74, y: 78, width: 136, height: 44), cornerRadius: 22)
-        ctx.fill(window, with: .color(Color(hex: 0x1A1412)))
-        // Pack radii from the animator run 19…42 for the deck; map them to this smaller window (14…31).
-        let rl = 14 + (f.packL - 19) / 23 * 17, rr = 14 + (f.packR - 19) / 23 * 17
-        let tape = Gradient(stops: [.init(color: Color(hex: 0x4A2A1A), location: 0.55), .init(color: Color(hex: 0x2C170D), location: 0.9),
-                                   .init(color: Color(hex: 0x1C0F08), location: 1)])
-        ctx.drawLayer { l in
-            l.clip(to: window)
-            for (cx, r) in [(103.0, rl), (181.0, rr)] {
-                l.fill(Path(ellipseIn: CGRect(x: cx - r, y: 100 - r, width: r * 2, height: r * 2)),
-                       with: .radialGradient(tape, center: CGPoint(x: cx, y: 100), startRadius: 0, endRadius: r))
+            l.clip(to: shell)
+            l.fill(Path(shellRect), with: .linearGradient(Gradient(colors: [Color(hex: 0xD9DFE0, opacity: 0.42), Color(hex: 0x9EA7AA, opacity: 0.34)]),
+                                                         startPoint: CGPoint(x: 0, y: 98), endPoint: CGPoint(x: 0, y: 242)))
+            for (cx, r) in [(118.0, rl), (242.0, rr)] {
+                l.fill(Path(ellipseIn: CGRect(x: cx - r, y: 167 - r, width: r * 2, height: r * 2)),
+                       with: .radialGradient(tape, center: CGPoint(x: cx, y: 167), startRadius: 0, endRadius: r))
             }
         }
-        reel(&ctx, CGPoint(x: 103, y: 100), f.reelAngleL)
-        reel(&ctx, CGPoint(x: 181, y: 100), f.reelAngleR)
-        ctx.fill(Path(roundedRect: CGRect(x: 128, y: 88, width: 28, height: 24), cornerRadius: 2), with: .color(Color(hex: 0x0D0A09).opacity(0.55)))
-        ctx.stroke(window, with: .color(.black.opacity(0.5)), lineWidth: 1.5)
+        ctx.stroke(Path(roundedRect: shellRect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: 6.5), with: .color(.white.opacity(0.28)), lineWidth: 1)
 
-        // Bottom bridge
+        // Label strip, handwritten
+        ctx.fill(Path(roundedRect: CGRect(x: 62, y: 106, width: 236, height: 30), cornerRadius: 3), with: .color(Color(hex: 0xF3EFE6)))
+        ctx.fill(Path(roundedRect: CGRect(x: 62, y: 106, width: 8, height: 30), cornerRadius: 2), with: .color(copper))
+        ctx.draw(Text(String(f.title.prefix(30))).font(.custom("Noteworthy-Bold", size: 15)).foregroundColor(Color(hex: 0x2A2A2A)),
+                 at: CGPoint(x: 80, y: 121), anchor: .leading)
+        ctx.draw(Text("A").font(.system(size: 8, weight: .bold)).foregroundColor(Color(hex: 0x2A2A2A).opacity(0.55)),
+                 at: CGPoint(x: 292, y: 122), anchor: .trailing)
+
+        reel(&ctx, CGPoint(x: 118, y: 167), f.reelAngleL)
+        reel(&ctx, CGPoint(x: 242, y: 167), f.reelAngleR)
+        ctx.fill(Path(roundedRect: CGRect(x: 146, y: 152, width: 68, height: 30), cornerRadius: 4), with: .color(.black.opacity(0.16)))
+
+        // Bottom bridge with the tape running across the head opening
         var bridge = Path()
-        bridge.move(to: CGPoint(x: 62, y: 180)); bridge.addLine(to: CGPoint(x: 74, y: 142))
-        bridge.addLine(to: CGPoint(x: 210, y: 142)); bridge.addLine(to: CGPoint(x: 222, y: 180)); bridge.closeSubpath()
-        ctx.fill(bridge, with: .color(Color(hex: 0xD7D1C4)))
-        ctx.stroke(bridge, with: .color(.black.opacity(0.2)), lineWidth: 1)
-        var tapeLine = Path(); tapeLine.move(to: CGPoint(x: 80, y: 168)); tapeLine.addLine(to: CGPoint(x: 204, y: 168))
-        ctx.stroke(tapeLine, with: .color(Color(hex: 0x4A2A1A)), lineWidth: 3)
-        let dark = Color(hex: 0x3A3632)
-        circle(&ctx, CGPoint(x: 96, y: 160), 4, .color(dark))
-        circle(&ctx, CGPoint(x: 188, y: 160), 4, .color(dark))
-        ctx.fill(Path(roundedRect: CGRect(x: 124, y: 154, width: 9, height: 9), cornerRadius: 1.5), with: .color(dark))
-        ctx.fill(Path(roundedRect: CGRect(x: 151, y: 154, width: 9, height: 9), cornerRadius: 1.5), with: .color(dark))
-
-        for p in [CGPoint(x: 10, y: 10), CGPoint(x: 274, y: 10), CGPoint(x: 10, y: 170), CGPoint(x: 274, y: 170), CGPoint(x: 142, y: 172)] {
-            screw(&ctx, p, 3.2)
+        bridge.move(to: CGPoint(x: 88, y: 242)); bridge.addLine(to: CGPoint(x: 98, y: 216))
+        bridge.addLine(to: CGPoint(x: 262, y: 216)); bridge.addLine(to: CGPoint(x: 272, y: 242)); bridge.closeSubpath()
+        ctx.fill(bridge, with: .color(Color(hex: 0xCFD5D6, opacity: 0.3)))
+        ctx.stroke(bridge, with: .color(.white.opacity(0.2)), lineWidth: 1)
+        var tapeLine = Path(); tapeLine.move(to: CGPoint(x: 104, y: 234)); tapeLine.addLine(to: CGPoint(x: 256, y: 234))
+        ctx.stroke(tapeLine, with: .color(tapeBrown), lineWidth: 2.5)
+        for x in [118.0, 242] {
+            ctx.fill(Path(ellipseIn: CGRect(x: x - 3, y: 224, width: 6, height: 6)), with: .color(.black.opacity(0.35)))
         }
+        for p in [CGPoint(x: 54, y: 106), CGPoint(x: 306, y: 106), CGPoint(x: 54, y: 234), CGPoint(x: 306, y: 234), CGPoint(x: 180, y: 238)] {
+            ctx.fill(Path(ellipseIn: CGRect(x: p.x - 2.6, y: p.y - 2.6, width: 5.2, height: 5.2)), with: .color(Color(hex: 0xC9C3BB).opacity(0.8)))
+            var slot = Path(); slot.move(to: CGPoint(x: p.x - 1.5, y: p.y)); slot.addLine(to: CGPoint(x: p.x + 1.5, y: p.y))
+            ctx.stroke(slot, with: .color(Color(hex: 0x555555)), lineWidth: 0.7)
+        }
+
+        // Tinted glass and its reflection
+        ctx.fill(door, with: .linearGradient(Gradient(colors: [Color(hex: 0x1C1A19, opacity: 0.45), Color(hex: 0x0B0A0A, opacity: 0.7)]),
+                                             startPoint: CGPoint(x: 0, y: 88), endPoint: CGPoint(x: 0, y: 252)))
+        ctx.fill(door, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.30), .init(color: .white.opacity(0.13), location: 0.34),
+                                                               .init(color: .white.opacity(0.03), location: 0.46), .init(color: .white.opacity(0), location: 0.5)]),
+                                             startPoint: CGPoint(x: 34, y: 88), endPoint: CGPoint(x: 326, y: 88 + 164 * 0.55)))
     }
 
     // MARK: Helpers
@@ -377,41 +339,28 @@ enum PocketArt {
         ctx.drawLayer { l in
             l.translateBy(x: c.x, y: c.y)
             l.rotate(by: .degrees(angle))
-            let hub = Color(hex: 0xF7F4EE)
-            l.fill(Path(ellipseIn: CGRect(x: -13, y: -13, width: 26, height: 26)), with: .color(hub))
-            l.stroke(Path(ellipseIn: CGRect(x: -13, y: -13, width: 26, height: 26)), with: .color(.black.opacity(0.25)), lineWidth: 1)
-            l.fill(Path(ellipseIn: CGRect(x: -7, y: -7, width: 14, height: 14)), with: .color(Color(hex: 0x1D1B19)))
+            let hub = Color(hex: 0xF4F1EC)
+            l.fill(Path(ellipseIn: CGRect(x: -11, y: -11, width: 22, height: 22)), with: .color(hub))
+            l.fill(Path(ellipseIn: CGRect(x: -6, y: -6, width: 12, height: 12)), with: .color(Color(hex: 0x1A1817)))
             for i in 0..<6 {
-                let tooth = Path(CGRect(x: -1.6, y: -7.4, width: 3.2, height: 3.2)).applying(CGAffineTransform(rotationAngle: Double(i) * .pi / 3))
+                let tooth = Path(CGRect(x: -1.3, y: -6.4, width: 2.6, height: 2.6)).applying(CGAffineTransform(rotationAngle: Double(i) * .pi / 3))
                 l.fill(tooth, with: .color(hub))
             }
         }
-    }
-
-    static func screw(_ ctx: inout GraphicsContext, _ c: CGPoint, _ r: Double) {
-        circle(&ctx, c, r, .radialGradient(chrome, center: CGPoint(x: c.x - r * 0.3, y: c.y - r * 0.3), startRadius: 0, endRadius: r * 1.2))
-        var cross = Path()
-        cross.move(to: CGPoint(x: c.x - r * 0.6, y: c.y)); cross.addLine(to: CGPoint(x: c.x + r * 0.6, y: c.y))
-        cross.move(to: CGPoint(x: c.x, y: c.y - r * 0.6)); cross.addLine(to: CGPoint(x: c.x, y: c.y + r * 0.6))
-        ctx.stroke(cross, with: .color(Color(hex: 0x3A3632)), lineWidth: r * 0.28)
-    }
-
-    static func circle(_ ctx: inout GraphicsContext, _ c: CGPoint, _ r: Double, _ shading: GraphicsContext.Shading) {
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: shading)
     }
 
     /// Transport symbols drawn as paths, centred on c.
     static func symbol(_ id: KeyID, at c: CGPoint) -> Path {
         var p = Path()
         func tri(_ tip: CGPoint, _ dx: Double) {
-            p.move(to: tip); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y - 6)); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y + 6)); p.closeSubpath()
+            p.move(to: tip); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y - 5)); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y + 5)); p.closeSubpath()
         }
         switch id {
-        case .stop: p.addRect(CGRect(x: c.x - 5, y: c.y - 5, width: 10, height: 10))
-        case .rew: tri(CGPoint(x: c.x - 9, y: c.y), 8); tri(c, 8)
-        case .ff: tri(CGPoint(x: c.x + 9, y: c.y), -8); tri(c, -8)
+        case .stop: p.addRect(CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8))
+        case .rew: tri(CGPoint(x: c.x - 8, y: c.y), 7); tri(c, 7)
+        case .ff: tri(CGPoint(x: c.x + 8, y: c.y), -7); tri(c, -7)
         case .play:
-            p.move(to: CGPoint(x: c.x - 5, y: c.y - 7)); p.addLine(to: CGPoint(x: c.x + 7, y: c.y)); p.addLine(to: CGPoint(x: c.x - 5, y: c.y + 7)); p.closeSubpath()
+            p.move(to: CGPoint(x: c.x - 4, y: c.y - 6)); p.addLine(to: CGPoint(x: c.x + 6, y: c.y)); p.addLine(to: CGPoint(x: c.x - 4, y: c.y + 6)); p.closeSubpath()
         }
         return p
     }
@@ -422,7 +371,7 @@ enum PocketArt {
     }
 }
 
-// MARK: - Phones socket = audio output picker (invisible, over the drawn socket)
+// MARK: - Headphone socket = audio output picker (invisible, over the drawn socket)
 
 private struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
