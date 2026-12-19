@@ -8,11 +8,10 @@ A native SwiftUI tape player for Apple Music, built on Apple's MusicKit framewor
 Both share:
 
 - Cassette with spinning reels, tape packs that move left to right, and reels that spin up and coast down
-- VU meters, a tape counter (tap to reset), elapsed and remaining time
-- Piano-key transport with haptics: Noise, Rew, Play, FF, Stop, Eject. Rew and FF latch and really wind through the track. Long-press the keys for previous and next track.
+- Keys with haptics. Rew and FF latch and really wind through the track. On the Deck, long-press the keys for previous and next track; the Pocket has small skip buttons.
 - The track title and artist are handwritten on the cassette label, with the album art beside them
 - "Load a tape" shelf: search the Apple Music catalogue or pick one of your library playlists
-- Hiss fader that lays tape hiss over the music
+- Hiss (fader on the Deck, thumbwheel on the Pocket) that lays tape hiss over the music
 - Lock Screen and Control Center controls come from Apple's music player automatically
 
 ## What you need
