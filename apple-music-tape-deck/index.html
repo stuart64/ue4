@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ferric tape deck</title>
+<meta name="claude:search" content="A cassette tape deck interface for playing music, with spinning reels, swinging VU needles, a mechanical counter and chunky piano-key transport buttons. Faders add tape character: wow and flutter, hiss, saturation and age. It plays a built-in demo loop or your own audio files, and connects to Apple Music through MusicKit when hosted with a developer token. Like a retro hi-fi cassette player or a skeuomorphic music player skin.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#2a1f1a,#140e0b);--bg2:light-dark(#3a2a22,#1f1510);
+ --ink:#f3ece4;--mute:#bfae9f;--acc:#ff5a1f;--alu1:#d9d6cf;--alu2:#a9a59c;--face:#1a1816;--lcd:#ffb36b}
+:root[data-theme=light]{color-scheme:light;--bg:#2a1f1a;--bg2:#3a2a22}
+:root[data-theme=dark]{color-scheme:dark;--bg:#140e0b;--bg2:#1f1510}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%) fixed,var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+header.band{padding-bottom:0}
+h1{font-weight:800;font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 6px;letter-spacing:-.01em}
+header p{margin:0;color:var(--mute);max-width:62ch}
+
+/* deck */
+.deck{position:relative;margin-top:22px;border-radius:14px;padding:clamp(14px,2.5vw,26px);
+ background:repeating-linear-gradient(90deg,rgba(255,255,255,.05) 0 1px,transparent 1px 3px),linear-gradient(180deg,var(--alu1),var(--alu2));
+ color:#1b1a18;box-shadow:0 2px 0 rgba(255,255,255,.5) inset,0 -3px 0 rgba(0,0,0,.25) inset,0 30px 60px rgba(0,0,0,.55),0 4px 10px rgba(0,0,0,.4)}
+.deck::before,.deck::after{content:"";position:absolute;top:0;bottom:0;width:clamp(10px,1.6vw,18px);background:linear-gradient(90deg,#3b2317,#6b3f27 40%,#3b2317);border-radius:14px 0 0 14px;left:-1px}
+.deck::after{left:auto;right:-1px;border-radius:0 14px 14px 0}
+.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:0 clamp(10px,2vw,20px) 12px}
+.brand{font-weight:800;font-size:22px;letter-spacing:.02em}
+.brand span{color:var(--acc)}
+.model{font-size:13px;color:#3d3a35}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(12px,2vw,22px);padding:0 clamp(10px,2vw,20px)}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.well{background:linear-gradient(180deg,#0e0d0c,#22201d);border-radius:10px;padding:12px;box-shadow:inset 0 3px 8px rgba(0,0,0,.8),0 1px 0 rgba(255,255,255,.6)}
+#cass{display:block;width:100%;height:auto}
+.reel{transform-box:fill-box;transform-origin:center}
+
+.side{display:grid;gap:12px;align-content:start}
+.meters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vu{background:linear-gradient(180deg,#fff1d6,#f4d9a8);border-radius:6px;box-shadow:inset 0 0 0 2px #0b0a09,inset 0 6px 14px rgba(120,60,0,.35);position:relative}
+.vu svg{display:block;width:100%;height:auto}
+.vu.lit{background:linear-gradient(180deg,#ffe8bd,#ffcf7a)}
+.lcd{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#0c0b0a;border-radius:6px;padding:10px 12px;box-shadow:inset 0 2px 6px #000}
+.counter{display:flex;gap:3px}
+.counter b{display:inline-grid;place-items:center;width:26px;height:36px;border-radius:3px;background:linear-gradient(180deg,#2a2826,#0b0a09 45%,#0b0a09 55%,#2a2826);color:#f4f1ea;font:600 22px/1 Archivo,sans-serif;font-variant-numeric:tabular-nums}
+.time{color:var(--lcd);font-variant-numeric:tabular-nums;text-align:right;font-size:14px;line-height:1.3}
+.time strong{display:block;font-size:20px}
+.small{font-size:13px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+.mini{min-height:44px;padding:0 14px;border-radius:6px;border:0;background:linear-gradient(180deg,#f4f2ee,#c9c5bd);color:#1b1a18;font:600 14px Archivo,sans-serif;box-shadow:0 2px 0 #77736b,0 3px 6px rgba(0,0,0,.3);cursor:pointer}
+.mini:active{transform:translateY(2px);box-shadow:0 0 0 #77736b}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:#3d3a35}
+.led{width:10px;height:10px;border-radius:50%;background:#5a1c0c;box-shadow:inset 0 1px 2px #000}
+.led.on{background:#ff3b14;box-shadow:0 0 8px #ff5a1f,0 0 2px #fff inset}
+.led.g.on{background:#38e06a;box-shadow:0 0 8px #38e06a}
+
+/* piano keys */
+.keys{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:18px clamp(10px,2vw,20px) 0;padding:8px;background:#141210;border-radius:8px;box-shadow:inset 0 3px 8px #000}
+.key{min-height:62px;border:0;border-radius:4px 4px 8px 8px;cursor:pointer;color:#1b1a18;background:linear-gradient(180deg,#fbfaf7,#d8d4cc 70%,#b8b3a9);box-shadow:0 7px 0 #6f6a61,0 9px 10px rgba(0,0,0,.6);transition:transform .06s,box-shadow .06s;display:grid;place-items:center;padding:6px 0 10px}
+.key svg{width:26px;height:18px}
+.key span{font-size:13px;font-weight:600;color:#4a463f}
+.key[aria-pressed=true],.key:active{transform:translateY(5px);box-shadow:0 2px 0 #6f6a61,0 3px 4px rgba(0,0,0,.6)}
+.key.rec{color:#c22}
+.key:focus-visible,.mini:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+
+/* faders */
+.faders{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(8px,2vw,22px);margin:20px clamp(10px,2vw,20px) 4px}
+@media(max-width:560px){.faders{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.f label{display:block;font-size:13px;font-weight:600;color:#2d2a26}
+.f output{float:right;font-weight:400;color:#4a463f;font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:#141210;box-shadow:inset 0 1px 2px #000,0 1px 0 rgba(255,255,255,.6)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:#141210}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:32px;margin-top:-13px;border-radius:3px;background:linear-gradient(90deg,#9b978f,#f7f5f1 45%,#8b877f);box-shadow:0 2px 4px rgba(0,0,0,.6),inset 0 -2px 0 #2a2826;border:0}
+input[type=range]::-moz-range-thumb{width:20px;height:32px;border-radius:3px;background:linear-gradient(90deg,#9b978f,#f7f5f1 45%,#8b877f);box-shadow:0 2px 4px rgba(0,0,0,.6);border:0}
+.foot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px clamp(10px,2vw,20px) 0;font-size:13px;color:#3d3a35}
+
+/* source panel */
+.panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px)}
+@media(max-width:760px){.panel{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:22px;line-height:1.1;margin:0 0 10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tab{min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #5a463b;background:transparent;color:var(--ink);font:600 15px Archivo,sans-serif;cursor:pointer}
+.tab[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#1a0d06}
+.pane[hidden]{display:none}
+.pane p{margin:0 0 12px;color:var(--mute);max-width:60ch}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.row input[type=text],.row input[type=password],.row input[type=search]{flex:1 1 220px;min-height:44px;font:16px Archivo,sans-serif;padding:0 12px;border-radius:8px;border:1px solid #5a463b;background:#0f0b09;color:var(--ink)}
+.go{min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--ink);color:#1a120e;font:600 15px Archivo,sans-serif;cursor:pointer}
+.go.alt{background:transparent;color:var(--ink);border:1px solid #5a463b}
+.drop{display:grid;place-items:center;text-align:center;min-height:120px;border:2px dashed #5a463b;border-radius:12px;padding:16px;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--ink)}
+ol{list-style:none;margin:0;padding:0;border-top:1px solid #3e2f27}
+ol li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid #3e2f27;cursor:pointer}
+ol li:hover{background:rgba(255,255,255,.04)}
+ol li.now{color:var(--acc)}
+ol li .n{width:2.2em;color:var(--mute);font-variant-numeric:tabular-nums}
+ol li .t{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ol li .a{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.empty{color:var(--mute);padding:14px 4px;border-bottom:1px solid #3e2f27}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.msg{font-size:14px;color:var(--lcd);min-height:1.5em}
+code{background:#0f0b09;padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){.key{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+ <h1>Ferric tape deck</h1>
+ <p>Load a tape, press play, and dial in the hiss and wobble. Plays a demo loop or your own files with full tape processing, and drives Apple Music when hosted with a MusicKit token.</p>
+</div></header>
+
+<main class="band"><div class="wrap">
+<section class="deck" aria-label="Tape deck">
+ <div class="top">
+  <div class="brand">FERRIC<span>·</span>90</div>
+  <div class="status"><span class="led" id="ledPlay"></span>Play <span class="led g" id="ledSrc"></span><span id="srcName">Demo</span></div>
+ </div>
+ <div class="grid">
+  <div class="well">
+   <svg id="cass" viewBox="0 0 400 252" role="img" aria-label="Cassette in the deck window">
+    <defs>
+     <linearGradient id="shell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3836"/><stop offset="1" stop-color="#1c1b1a"/></linearGradient>
+     <linearGradient id="win" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b4f47" stop-opacity=".55"/><stop offset="1" stop-color="#1a1513" stop-opacity=".8"/></linearGradient>
+     <radialGradient id="tape"><stop offset=".6" stop-color="#3b2216"/><stop offset="1" stop-color="#22130c"/></radialGradient>
+     <clipPath id="winClip"><rect x="96" y="92" width="208" height="58" rx="29"/></clipPath>
+     <linearGradient id="glare" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect x="6" y="6" width="388" height="240" rx="14" fill="url(#shell)" stroke="#000" stroke-width="2"/>
+    <g fill="#141312"><circle cx="20" cy="20" r="5"/><circle cx="380" cy="20" r="5"/><circle cx="20" cy="232" r="5"/><circle cx="380" cy="232" r="5"/></g>
+    <!-- label -->
+    <rect x="28" y="22" width="344" height="150" rx="6" fill="#efe9de"/>
+    <rect x="28" y="22" width="344" height="26" rx="6" fill="#d8341a"/>
+    <rect x="28" y="40" width="344" height="8" fill="#d8341a"/>
+    <rect x="28" y="48" width="344" height="5" fill="#1d1b19"/>
+    <text x="40" y="41" fill="#fff" font-family="Archivo" font-weight="800" font-size="15">A</text>
+    <text x="360" y="41" fill="#fff" font-family="Archivo" font-weight="600" font-size="11" text-anchor="end">C90 · FERRIC</text>
+    <g stroke="#b9b0a2" stroke-width="1"><line x1="44" y1="82" x2="356" y2="82"/><line x1="44" y1="158" x2="356" y2="158"/></g>
+    <text id="lblTitle" x="200" y="77" fill="#1f3f8f" font-family="Caveat" font-size="24" text-anchor="middle">Demo loop</text>
+    <text id="lblArtist" x="200" y="166" fill="#1f3f8f" font-family="Caveat" font-size="15" text-anchor="middle" opacity=".85">side A</text>
+    <!-- window -->
+    <rect x="96" y="92" width="208" height="58" rx="29" fill="url(#win)" stroke="#121110" stroke-width="2"/>
+    <g clip-path="url(#winClip)"><circle id="packL" cx="138" cy="121" r="40" fill="url(#tape)"/>
+    <circle id="packR" cx="262" cy="121" r="22" fill="url(#tape)"/></g>
+    <g class="reel" id="reelL"><circle cx="138" cy="121" r="17" fill="#f2efe9"/><circle cx="138" cy="121" r="9" fill="#1d1b19"/>
+     <g fill="#f2efe9"><rect x="135" y="108" width="6" height="6"/><rect x="135" y="128" width="6" height="6"/><rect x="125" y="118" width="6" height="6"/><rect x="145" y="118" width="6" height="6"/></g></g>
+    <g class="reel" id="reelR"><circle cx="262" cy="121" r="17" fill="#f2efe9"/><circle cx="262" cy="121" r="9" fill="#1d1b19"/>
+     <g fill="#f2efe9"><rect x="259" y="108" width="6" height="6"/><rect x="259" y="128" width="6" height="6"/><rect x="249" y="118" width="6" height="6"/><rect x="269" y="118" width="6" height="6"/></g></g>
+    <rect x="186" y="104" width="28" height="34" rx="3" fill="#0f0e0d" opacity=".6"/>
+    <rect x="96" y="92" width="208" height="58" rx="29" fill="url(#glare)"/>
+    <!-- bottom trapezoid -->
+    <path d="M86 246 L104 194 H296 L314 246 Z" fill="#2a2826" stroke="#0d0c0b" stroke-width="2"/>
+    <g fill="#0d0c0b"><circle cx="128" cy="222" r="6"/><circle cx="272" cy="222" r="6"/><rect x="170" y="214" width="12" height="12" rx="2"/><rect x="218" y="214" width="12" height="12" rx="2"/></g>
+    <path d="M104 238 H296" stroke="#5a3a28" stroke-width="3"/>
+    <rect x="6" y="6" width="388" height="240" rx="14" fill="url(#glare)"/>
+   </svg>
+  </div>
+  <div class="side">
+   <div class="meters">
+    <div class="vu" id="vuL"></div>
+    <div class="vu" id="vuR"></div>
+   </div>
+   <div class="lcd">
+    <div class="counter" id="counter" aria-label="Tape counter"><b>0</b><b>0</b><b>0</b></div>
+    <div class="time"><strong id="tNow">0:00</strong><span id="tLeft">-0:00</span></div>
+   </div>
+   <div class="btnrow">
+    <button class="mini" id="btnReset" type="button">Counter reset</button>
+    <button class="mini" id="btnPrev" type="button">Prev</button>
+    <button class="mini" id="btnNext" type="button">Next</button>
+   </div>
+  </div>
+ </div>
+
+ <div class="keys" role="group" aria-label="Transport">
+  <button class="key rec" id="kRec" type="button" aria-pressed="false" title="Tape noise only"><svg viewBox="0 0 26 18"><circle cx="13" cy="9" r="6" fill="currentColor"/></svg><span>Noise</span></button>
+  <button class="key" id="kRew" type="button" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M12 2 3 9l9 7Zm11 0-9 7 9 7Z" fill="currentColor"/></svg><span>Rew</span></button>
+  <button class="key" id="kPlay" type="button" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M8 2v14l12-7Z" fill="currentColor"/></svg><span>Play</span></button>
+  <button class="key" id="kFf" type="button" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M3 2l9 7-9 7Zm11 0 9 7-9 7Z" fill="currentColor"/></svg><span>FF</span></button>
+  <button class="key" id="kStop" type="button" aria-pressed="false"><svg viewBox="0 0 26 18"><rect x="7" y="3" width="12" height="12" fill="currentColor"/></svg><span>Stop</span></button>
+  <button class="key" id="kEject" type="button" aria-pressed="false"><svg viewBox="0 0 26 18"><path d="M13 2 5 11h16Zm-8 12h16v3H5Z" fill="currentColor"/></svg><span>Eject</span></button>
+ </div>
+
+ <div class="faders">
+  <div class="f"><label for="fWow">Wow <output id="oWow"></output></label><input type="range" id="fWow" min="0" max="100" value="30"></div>
+  <div class="f"><label for="fFlut">Flutter <output id="oFlut"></output></label><input type="range" id="fFlut" min="0" max="100" value="25"></div>
+  <div class="f"><label for="fHiss">Hiss <output id="oHiss"></output></label><input type="range" id="fHiss" min="0" max="100" value="25"></div>
+  <div class="f"><label for="fSat">Saturation <output id="oSat"></output></label><input type="range" id="fSat" min="0" max="100" value="40"></div>
+  <div class="f"><label for="fAge">Tape age <output id="oAge"></output></label><input type="range" id="fAge" min="0" max="100" value="30"></div>
+ </div>
+ <div class="foot"><span>Space play/pause · arrows wind · E eject</span><span id="fxNote">Tape processing on</span></div>
+</section>
+</div></main>
+
+<section class="band" aria-label="Tape library"><div class="wrap panel">
+ <div>
+  <h2>Load a tape</h2>
+  <div class="tabs" role="tablist">
+   <button class="tab" role="tab" id="tabDemo" aria-selected="true" aria-controls="pDemo" type="button">Demo</button>
+   <button class="tab" role="tab" id="tabFile" aria-selected="false" aria-controls="pFile" type="button">Your files</button>
+   <button class="tab" role="tab" id="tabAm" aria-selected="false" aria-controls="pAm" type="button">Apple Music</button>
+  </div>
+  <div class="pane" id="pDemo" role="tabpanel">
+   <p>A short lo-fi loop generated in your browser, so the deck has something to chew on. Press Play.</p>
+   <button class="go" id="loadDemo" type="button">Load demo tape</button>
+  </div>
+  <div class="pane" id="pFile" role="tabpanel" hidden>
+   <p>MP3, WAV, AAC or FLAC from your device. Every effect on the deck applies to them.</p>
+   <label class="drop" id="drop" for="file">Drop audio files here, or tap to choose
+    <input type="file" id="file" accept="audio/*" multiple hidden>
+   </label>
+  </div>
+  <div class="pane" id="pAm" role="tabpanel" hidden>
+   <p>Paste your MusicKit developer token, then sign in with your Apple Music account. Apple only loads MusicKit on a site you host yourself, so this needs the page served from your own domain.</p>
+   <div class="row"><input type="password" id="amKey" placeholder="MusicKit developer token" autocomplete="off"><button class="go" id="amConnect" type="button">Connect</button></div>
+   <div class="row"><input type="search" id="amQ" placeholder="Search Apple Music" disabled><button class="go" id="amSearch" type="button" disabled>Search</button><button class="go alt" id="amLib" type="button" disabled>My playlists</button></div>
+   <div class="msg" id="amMsg"></div>
+   <p class="note">Apple Music streams are copy-protected, so the browser won't let the page process them: with Apple Music you get the deck, the reels and an added hiss layer, while wow, flutter, saturation and age apply to the demo and your own files.</p>
+  </div>
+ </div>
+ <div>
+  <h2 id="qHead">On this tape</h2>
+  <ol id="queue"></ol>
+ </div>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- VU meters ---------- */
+function vuSvg(ch){
+ const marks=[-20,-10,-7,-5,-3,-2,-1,0,1,2,3];
+ const ang=db=>-48+((db+20)/23)*96;
+ const pt=(a,r)=>{const t=(a-90)*Math.PI/180;return[100+r*Math.cos(t),112+r*Math.sin(t)]};
+ let s=`<svg viewBox="0 0 200 120" aria-hidden="true">`;
+ const [ax,ay]=pt(ang(0),78),[bx,by]=pt(ang(3),78);
+ s+=`<path d="M${ax} ${ay} A78 78 0 0 1 ${bx} ${by}" stroke="#d8341a" stroke-width="6" fill="none"/>`;
+ marks.forEach(m=>{const[a1,b1]=pt(ang(m),70),[a2,b2]=pt(ang(m),82),[tx,ty]=pt(ang(m),94);
+  s+=`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke="${m>0?'#d8341a':'#1d1b19'}" stroke-width="1.6"/>`;
+  if([-20,-10,-5,-3,0,3].includes(m))s+=`<text x="${tx}" y="${ty+3}" font-size="10" font-family="Archivo" text-anchor="middle" fill="${m>0?'#d8341a':'#1d1b19'}">${m>0?'+'+m:m}</text>`});
+ s+=`<text x="100" y="80" font-family="Archivo" font-weight="800" font-size="13" text-anchor="middle" fill="#1d1b19">VU</text>`;
+ s+=`<text x="14" y="112" font-family="Archivo" font-weight="600" font-size="11" fill="#1d1b19">${ch}</text>`;
+ s+=`<g id="n${ch}" style="transform-origin:100px 112px"><line x1="100" y1="112" x2="100" y2="22" stroke="#111" stroke-width="1.6"/></g>`;
+ s+=`<circle cx="100" cy="112" r="7" fill="#1d1b19"/></svg>`;
+ return s;
+}
+$('vuL').innerHTML=vuSvg('L');$('vuR').innerHTML=vuSvg('R');
+const needle={L:$('nL'),R:$('nR')};const nv={L:-20,R:-20};
+
+/* ---------- audio graph ---------- */
+const audio=new Audio();audio.preload='auto';
+try{audio.preservesPitch=false;audio.mozPreservesPitch=false;audio.webkitPreservesPitch=false}catch(e){}
+let ctx,nodes;
+function ensureCtx(){
+ if(ctx)return ctx;
+ ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const src=ctx.createMediaElementSource(audio);
+ const delay=ctx.createDelay(0.1);delay.delayTime.value=0.012;
+ const wowO=ctx.createOscillator(),wowG=ctx.createGain();wowO.frequency.value=0.55;
+ const flO=ctx.createOscillator(),flG=ctx.createGain();flO.frequency.value=7.3;
+ const fl2=ctx.createOscillator(),fl2G=ctx.createGain();fl2.frequency.value=11.9;
+ wowO.connect(wowG).connect(delay.delayTime);flO.connect(flG).connect(delay.delayTime);fl2.connect(fl2G).connect(delay.delayTime);
+ wowO.start();flO.start();fl2.start();
+ const drive=ctx.createGain();
+ const shaper=ctx.createWaveShaper();shaper.oversample='2x';
+ const trim=ctx.createGain();
+ const bump=ctx.createBiquadFilter();bump.type='lowshelf';bump.frequency.value=95;bump.gain.value=2.5;
+ const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.Q.value=0.5;
+ const master=ctx.createGain();
+ src.connect(delay).connect(drive).connect(shaper).connect(trim).connect(bump).connect(lp).connect(master);
+ // hiss: looping pink-ish noise
+ const nb=ctx.createBuffer(2,ctx.sampleRate*3,ctx.sampleRate);
+ for(let c=0;c<2;c++){const d=nb.getChannelData(c);let b0=0,b1=0,b2=0;for(let i=0;i<d.length;i++){const w=Math.random()*2-1;b0=.99765*b0+w*.099;b1=.963*b1+w*.2965;b2=.57*b2+w*1.0526;d[i]=(b0+b1+b2+w*.1848)*.12}}
+ const ns=ctx.createBufferSource();ns.buffer=nb;ns.loop=true;
+ const nhp=ctx.createBiquadFilter();nhp.type='highpass';nhp.frequency.value=1800;
+ const hiss=ctx.createGain();hiss.gain.value=0;
+ ns.connect(nhp).connect(hiss).connect(master);ns.start();
+ const split=ctx.createChannelSplitter(2),aL=ctx.createAnalyser(),aR=ctx.createAnalyser();aL.fftSize=aR.fftSize=1024;
+ master.connect(split);split.connect(aL,0);split.connect(aR,1);
+ master.connect(ctx.destination);
+ nodes={delay,wowG,flG,fl2G,drive,shaper,trim,lp,hiss,aL,aR,buf:new Float32Array(1024)};
+ applyFx();
+ return ctx;
+}
+
+/* ---------- faders ---------- */
+const F=['Wow','Flut','Hiss','Sat','Age'];
+const val=k=>+$('f'+k).value/100;
+try{const s=JSON.parse(localStorage.getItem('ferric-fx')||'{}');F.forEach(k=>{if(s[k]!=null)$('f'+k).value=s[k]})}catch(e){}
+function applyFx(){
+ F.forEach(k=>$('o'+k).textContent=$('f'+k).value);
+ try{localStorage.setItem('ferric-fx',JSON.stringify(Object.fromEntries(F.map(k=>[k,$('f'+k).value]))))}catch(e){}
+ if(!nodes)return;
+ const t=ctx.currentTime,on=mode!=='am';
+ nodes.wowG.gain.setTargetAtTime(on?val('Wow')*0.0026:0,t,.1);
+ nodes.flG.gain.setTargetAtTime(on?val('Flut')*0.00022:0,t,.1);
+ nodes.fl2G.gain.setTargetAtTime(on?val('Flut')*0.00009:0,t,.1);
+ const hissOn=(playing||noiseOnly)?1:0;
+ nodes.hiss.gain.setTargetAtTime(val('Hiss')**2*0.35*hissOn,t,.05);
+ const k=1+val('Sat')*7,n=1024,c=new Float32Array(n);
+ for(let i=0;i<n;i++){const x=i*2/n-1;c[i]=Math.tanh(k*x)/Math.tanh(k)}
+ nodes.shaper.curve=c;
+ nodes.drive.gain.value=1;nodes.trim.gain.value=1-val('Sat')*0.25;
+ nodes.lp.frequency.setTargetAtTime(19000-val('Age')*15500,t,.1);
+}
+F.forEach(k=>$('f'+k).addEventListener('input',applyFx));
+
+/* ---------- state ---------- */
+let mode='demo',queue=[],idx=0,playing=false,wind=0,noiseOnly=false,counterZero=0,spin={L:0,R:0},lastT=performance.now(),rate=1,am=null;
+const setKey=(id,on)=>$(id).setAttribute('aria-pressed',on?'true':'false');
+function setLabel(t,a){$('lblTitle').textContent=(t||'Blank tape').slice(0,34);$('lblArtist').textContent=(a||'').slice(0,48)}
+function renderQueue(){
+ const q=$('queue');
+ if(!queue.length){q.innerHTML='<li class="empty">No tape loaded</li>';return}
+ q.innerHTML=queue.map((x,i)=>`<li data-i="${i}" class="${i===idx?'now':''}"><span class="n">${String(i+1).padStart(2,'0')}</span><span class="t">${esc(x.title)}</span><span class="a">${esc(x.artist||'')}</span></li>`).join('');
+}
+$('queue').addEventListener('click',e=>{const li=e.target.closest('li[data-i]');if(li)loadIdx(+li.dataset.i,true)});
+addEventListener('claude:export',e=>e.detail.setRows('#queue',queue.map((x,i)=>({'#':i+1,Title:x.title,Artist:x.artist||''}))));
+
+function cur(){
+ if(mode==='am'&&am)return{t:am.currentPlaybackTime||0,d:am.currentPlaybackDuration||0};
+ return{t:audio.currentTime||0,d:isFinite(audio.duration)?audio.duration:0};
+}
+
+/* ---------- transport ---------- */
+async function play(){
+ ensureCtx();try{await ctx.resume()}catch(e){}
+ if(!queue.length)await loadDemo();
+ wind=0;setKey('kRew',0);setKey('kFf',0);
+ if(mode==='am'){try{await am.play()}catch(e){$('amMsg').textContent='Playback was refused: '+e.message;return}}
+ else{
+  audio.playbackRate=reduce?1:.55;
+  try{await audio.play()}catch(e){return}
+  if(!reduce){const t0=performance.now();const up=()=>{const p=Math.min(1,(performance.now()-t0)/380);audio.playbackRate=.55+.45*p**.6;if(p<1&&playing)requestAnimationFrame(up)};requestAnimationFrame(up)}
+ }
+ playing=true;setKey('kPlay',1);setKey('kStop',0);$('ledPlay').classList.add('on');applyFx();
+}
+function stop(){
+ wind=0;setKey('kRew',0);setKey('kFf',0);
+ if(!playing){setKey('kPlay',0);return}
+ playing=false;setKey('kPlay',0);setKey('kStop',1);setTimeout(()=>setKey('kStop',0),160);$('ledPlay').classList.remove('on');applyFx();
+ if(mode==='am'){am&&am.pause();return}
+ if(reduce){audio.pause();return}
+ const t0=performance.now();const dn=()=>{const p=Math.min(1,(performance.now()-t0)/520);audio.playbackRate=Math.max(.07,1-p**1.4);if(p<1&&!playing)requestAnimationFrame(dn);else if(!playing){audio.pause();audio.playbackRate=1}};requestAnimationFrame(dn);
+}
+function toggle(){playing?stop():play()}
+function doWind(dir){
+ if(wind===dir){wind=0;setKey('kRew',0);setKey('kFf',0);return}
+ if(playing){playing=false;setKey('kPlay',0);$('ledPlay').classList.remove('on');mode==='am'?am&&am.pause():audio.pause();applyFx()}
+ wind=dir;setKey('kRew',dir<0);setKey('kFf',dir>0);
+}
+function seekTo(t){if(mode==='am'&&am){am.seekToTime(Math.max(0,t))}else{audio.currentTime=Math.max(0,Math.min(t,(audio.duration||0)-.05))}}
+async function loadIdx(i,autoplay){
+ if(!queue.length)return;
+ idx=(i+queue.length)%queue.length;const x=queue[idx];
+ setLabel(x.title,x.artist);renderQueue();counterZero=0;
+ const was=playing||autoplay;
+ if(mode==='am'){try{await am.setQueue({song:x.id});}catch(e){$('amMsg').textContent='Could not load that track.';return}}
+ else{audio.src=x.url;audio.load()}
+ if(was){playing=false;play()}
+}
+$('kPlay').onclick=play;$('kStop').onclick=stop;
+$('kRew').onclick=()=>doWind(-1);$('kFf').onclick=()=>doWind(1);
+$('kEject').onclick=()=>{stop();setKey('kEject',1);setTimeout(()=>setKey('kEject',0),200);selTab(mode==='am'?'tabAm':'tabFile');if(mode!=='am')$('file').click()};
+$('kRec').onclick=()=>{ensureCtx();ctx.resume();noiseOnly=!noiseOnly;setKey('kRec',noiseOnly);applyFx()};
+$('btnReset').onclick=()=>{counterZero=cur().t};
+$('btnPrev').onclick=()=>cur().t>3?seekTo(0):loadIdx(idx-1,playing);
+$('btnNext').onclick=()=>loadIdx(idx+1,playing);
+audio.addEventListener('ended',()=>{if(idx<queue.length-1)loadIdx(idx+1,true);else{playing=false;setKey('kPlay',0);$('ledPlay').classList.remove('on');applyFx()}});
+addEventListener('keydown',e=>{
+ if(e.target.matches('input,textarea,select'))return;
+ if(e.code==='Space'){e.preventDefault();toggle()}
+ else if(e.key==='ArrowLeft'){seekTo(cur().t-5)}
+ else if(e.key==='ArrowRight'){seekTo(cur().t+5)}
+ else if(e.key==='e'||e.key==='E'){$('kEject').click()}
+});
+
+/* ---------- demo tape (synthesised) ---------- */
+let demoUrl=null;
+function wavBlob(buf){
+ const ch=buf.numberOfChannels,len=buf.length,sr=buf.sampleRate,ab=new ArrayBuffer(44+len*ch*2),v=new DataView(ab);
+ const w=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));
+ w(0,'RIFF');v.setUint32(4,36+len*ch*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);
+ v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len*ch*2,true);
+ const data=[...Array(ch)].map((_,c)=>buf.getChannelData(c));let o=44;
+ for(let i=0;i<len;i++)for(let c=0;c<ch;c++){const s=Math.max(-1,Math.min(1,data[c][i]));v.setInt16(o,s*32767,true);o+=2}
+ return new Blob([ab],{type:'audio/wav'});
+}
+async function makeDemo(){
+ if(demoUrl)return demoUrl;
+ const sr=32000,bpm=84,beat=60/bpm,bars=8,dur=bars*4*beat,oc=new OfflineAudioContext(2,Math.ceil(sr*dur),sr);
+ const out=oc.createGain();out.gain.value=.8;out.connect(oc.destination);
+ const chords=[[57,60,64,67],[53,57,60,64],[48,52,55,59],[55,59,62,65]];
+ const hz=m=>440*2**((m-69)/12);
+ const pad=oc.createBiquadFilter();pad.type='lowpass';pad.frequency.value=1400;pad.connect(out);
+ for(let b=0;b<bars;b++){const ch=chords[b%4],t=b*4*beat;
+  ch.forEach((m,j)=>{const o=oc.createOscillator(),g=oc.createGain(),p=oc.createStereoPanner();o.type='sawtooth';o.frequency.value=hz(m);o.detune.value=(j%2?7:-7);
+   p.pan.value=j%2?.4:-.4;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.045,t+.25);g.gain.setValueAtTime(.045,t+4*beat-.3);g.gain.linearRampToValueAtTime(0,t+4*beat);
+   o.connect(g).connect(p).connect(pad);o.start(t);o.stop(t+4*beat)});
+  // bass
+  [0,1.5,2,3].forEach(k=>{const o=oc.createOscillator(),g=oc.createGain(),tt=t+k*beat;o.type='triangle';o.frequency.value=hz(ch[0]-24);
+   g.gain.setValueAtTime(.32,tt);g.gain.exponentialRampToValueAtTime(.001,tt+beat*.9);o.connect(g).connect(out);o.start(tt);o.stop(tt+beat)});
+  // melody: gentle arpeggio
+  for(let s=0;s<8;s++){if((s*5+b)%3===2)continue;const o=oc.createOscillator(),g=oc.createGain(),tt=t+s*beat/2,m=ch[(s*3+b)%4]+12;o.type='sine';o.frequency.value=hz(m);
+   g.gain.setValueAtTime(.0001,tt);g.gain.exponentialRampToValueAtTime(.09,tt+.01);g.gain.exponentialRampToValueAtTime(.0001,tt+beat*.45);o.connect(g).connect(out);o.start(tt);o.stop(tt+beat/2)}
+  // drums
+  for(let k=0;k<4;k++){const tt=t+k*beat;
+   if(k%2===0){const o=oc.createOscillator(),g=oc.createGain();o.frequency.setValueAtTime(120,tt);o.frequency.exponentialRampToValueAtTime(42,tt+.16);g.gain.setValueAtTime(.8,tt);g.gain.exponentialRampToValueAtTime(.001,tt+.3);o.connect(g).connect(out);o.start(tt);o.stop(tt+.32)}
+   else{const n=oc.createBufferSource(),nb=oc.createBuffer(1,sr*.2,sr),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**3;n.buffer=nb;const f=oc.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;const g=oc.createGain();g.gain.value=.55;n.connect(f).connect(g).connect(out);n.start(tt)}
+   for(let h=0;h<2;h++){const n=oc.createBufferSource(),nb=oc.createBuffer(1,sr*.05,sr),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length)**4;n.buffer=nb;const f=oc.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=oc.createGain();g.gain.value=h?.12:.2;n.connect(f).connect(g).connect(out);n.start(tt+h*beat/2)}
+  }
+ }
+ const buf=await oc.startRendering();
+ demoUrl=URL.createObjectURL(wavBlob(buf));return demoUrl;
+}
+async function loadDemo(){
+ await switchMode('demo');
+ const url=await makeDemo();
+ queue=[{title:'Demo loop',artist:'side A · generated here',url},{title:'Demo loop (reprise)',artist:'side A · generated here',url}];
+ await loadIdx(0,false);
+}
+$('loadDemo').onclick=async()=>{await loadDemo();play()};
+
+/* ---------- files ---------- */
+function addFiles(list){
+ const fs=[...list].filter(f=>f.type.startsWith('audio')||/\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(f.name));
+ if(!fs.length)return;
+ switchMode('file');
+ if(queue.some(x=>x.url===demoUrl))queue=[];
+ const start=queue.length;
+ fs.forEach(f=>{const n=f.name.replace(/\.[^.]+$/,''),p=n.split(' - ');queue.push({title:p.length>1?p.slice(1).join(' - '):n,artist:p.length>1?p[0]:'',url:URL.createObjectURL(f)})});
+ loadIdx(start,true);
+}
+$('file').addEventListener('change',e=>{addFiles(e.target.files);e.target.value=''});
+const drop=$('drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles(e.dataTransfer.files));
+
+/* ---------- Apple Music ---------- */
+async function switchMode(m){
+ if(m===mode)return;
+ if(playing)stop();
+ if(mode==='am'&&am)try{am.stop()}catch(e){}
+ if(m==='am')audio.pause();
+ mode=m;queue=[];idx=0;renderQueue();
+ $('srcName').textContent={demo:'Demo',file:'Files',am:'Apple Music'}[m];
+ $('fxNote').textContent=m==='am'?'Tape processing: hiss only (Apple Music audio is protected)':'Tape processing on';
+ applyFx();
+}
+try{$('amKey').value=localStorage.getItem('ferric-mk')||''}catch(e){}
+function loadMK(){
+ return new Promise((res,rej)=>{
+  if(window.MusicKit)return res();
+  document.addEventListener('musickitloaded',()=>res(),{once:true});
+  const s=document.createElement('script');s.src='https://js-cdn.music.apple.com/musickit/v3/musickit.js';s.async=true;
+  s.onerror=()=>rej(new Error('blocked'));document.head.appendChild(s);
+  setTimeout(()=>rej(new Error('timeout')),12000);
+ });
+}
+$('amConnect').onclick=async()=>{
+ const tok=$('amKey').value.trim(),msg=$('amMsg');
+ if(!tok){msg.textContent='Paste a developer token first.';return}
+ msg.textContent='Loading MusicKit…';
+ try{await loadMK()}catch(e){msg.textContent='MusicKit could not load here. Host this page on your own site (see the README) and connect from there.';return}
+ try{
+  await MusicKit.configure({developerToken:tok,app:{name:'Ferric tape deck',build:'1.0.0'}});
+  am=MusicKit.getInstance();await am.authorize();
+  try{localStorage.setItem('ferric-mk',tok)}catch(e){}
+  await switchMode('am');
+  ['amQ','amSearch','amLib'].forEach(i=>$(i).disabled=false);
+  msg.textContent='Connected. Search or open your playlists.';
+  am.addEventListener('nowPlayingItemDidChange',()=>{const it=am.nowPlayingItem;if(it)setLabel(it.title||it.attributes?.name,it.artistName||it.attributes?.artistName)});
+  am.addEventListener('playbackStateDidChange',()=>{const s=am.playbackState;const isP=s===MusicKit.PlaybackStates.playing;if(isP!==playing&&wind===0){playing=isP;setKey('kPlay',isP);$('ledPlay').classList.toggle('on',isP);applyFx()}});
+ }catch(e){msg.textContent='Sign-in failed: '+(e.message||e)}
+};
+const songRow=s=>({id:s.id,title:s.attributes?.name||'Untitled',artist:s.attributes?.artistName||''});
+async function amSearch(){
+ const q=$('amQ').value.trim();if(!q||!am)return;
+ $('amMsg').textContent='Searching…';
+ try{
+  const r=await am.api.music(`/v1/catalog/${am.storefrontId}/search`,{term:q,types:'songs',limit:25});
+  queue=(r.data?.results?.songs?.data||[]).map(songRow);idx=0;renderQueue();$('qHead').textContent='Search: '+q;
+  $('amMsg').textContent=queue.length?'Tap a track to load it.':'Nothing found.';
+ }catch(e){$('amMsg').textContent='Search failed: '+(e.message||e)}
+}
+$('amSearch').onclick=amSearch;$('amQ').addEventListener('keydown',e=>{if(e.key==='Enter')amSearch()});
+$('amLib').onclick=async()=>{
+ $('amMsg').textContent='Loading playlists…';
+ try{
+  const r=await am.api.music('/v1/me/library/playlists',{limit:50});
+  const pls=r.data?.data||[];
+  $('qHead').textContent='Your playlists';
+  $('queue').innerHTML=pls.length?pls.map(p=>`<li data-pl="${esc(p.id)}"><span class="n">▸</span><span class="t">${esc(p.attributes?.name)}</span></li>`).join(''):'<li class="empty">No playlists</li>';
+  $('amMsg').textContent='Pick a playlist to spool onto the tape.';
+ }catch(e){$('amMsg').textContent='Could not load playlists: '+(e.message||e)}
+};
+$('queue').addEventListener('click',async e=>{
+ const li=e.target.closest('li[data-pl]');if(!li)return;
+ try{
+  const r=await am.api.music(`/v1/me/library/playlists/${li.dataset.pl}/tracks`,{limit:100});
+  queue=(r.data?.data||[]).map(s=>({id:s.attributes?.playParams?.catalogId||s.id,title:s.attributes?.name,artist:s.attributes?.artistName}));
+  $('qHead').textContent=li.querySelector('.t').textContent;idx=0;renderQueue();loadIdx(0,true);
+ }catch(err){$('amMsg').textContent='Could not open that playlist.'}
+});
+
+/* ---------- tabs ---------- */
+function selTab(id){['tabDemo','tabFile','tabAm'].forEach(t=>{const on=t===id;$(t).setAttribute('aria-selected',on);$($(t).getAttribute('aria-controls')).hidden=!on})}
+['tabDemo','tabFile','tabAm'].forEach(t=>$(t).onclick=()=>selTab(t));
+
+/* ---------- animation loop ---------- */
+const reelL=$('reelL'),reelR=$('reelR'),packL=$('packL'),packR=$('packR'),cdig=[...$('counter').children];
+function level(an){an.getFloatTimeDomainData(nodes.buf);let s=0;for(const x of nodes.buf)s+=x*x;return Math.sqrt(s/nodes.buf.length)}
+let fake=0;
+function frame(now){
+ const dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+ const {t,d}=cur(),p=d?Math.min(1,t/d):0;
+ if(wind){const nt=t+wind*dt*12;if(d&&(nt<=0||nt>=d-.1)){seekTo(nt<=0?0:d-.1);wind=0;setKey('kRew',0);setKey('kFf',0)}else seekTo(nt)}
+ // tape packs: area conserved
+ const rmin=19,rmax=42,A=rmax*rmax-rmin*rmin;
+ const rl=Math.sqrt(rmin*rmin+A*(1-p)),rr=Math.sqrt(rmin*rmin+A*p);
+ packL.setAttribute('r',rl.toFixed(1));packR.setAttribute('r',rr.toFixed(1));
+ let speed=playing?(mode==='am'?1:audio.playbackRate):0;if(wind)speed=wind*9;
+ const lin=60*speed*dt;
+ spin.L+=lin/rl*57.3;spin.R+=lin/rr*57.3;
+ if(!reduce){reelL.style.transform=`rotate(${-spin.L}deg)`;reelR.style.transform=`rotate(${-spin.R}deg)`}
+ // counter + time
+ const c=String(Math.floor(Math.max(0,t-counterZero)*1.25)%1000).padStart(3,'0');
+ cdig.forEach((b,i)=>{if(b.textContent!==c[i])b.textContent=c[i]});
+ $('tNow').textContent=fmt(t);$('tLeft').textContent='-'+fmt(d-t);
+ // meters
+ let L=0,R=0;
+ if(nodes&&(mode!=='am'||noiseOnly)){L=level(nodes.aL);R=level(nodes.aR)}
+ if(mode==='am'&&playing){fake+=dt;const b=.18+.08*Math.sin(fake*2.1)+.05*Math.sin(fake*7.3)+Math.random()*.06;L=Math.max(L,b);R=Math.max(R,b*.92+Math.random()*.04)}
+ [['L',L],['R',R]].forEach(([k,v])=>{const db=Math.max(-20,Math.min(3.5,20*Math.log10(v*3.2+1e-6)));const tgt=db;
+  nv[k]+=(tgt-nv[k])*Math.min(1,dt*(tgt>nv[k]?9:4));const a=-48+((nv[k]+20)/23)*96;
+  needle[k].style.transform=`rotate(${a}deg)`});
+ $('vuL').classList.toggle('lit',playing);$('vuR').classList.toggle('lit',playing);
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+applyFx();renderQueue();
+makeDemo().then(url=>{if(mode==='demo'&&!queue.length){queue=[{title:'Demo loop',artist:'side A · generated here',url},{title:'Demo loop (reprise)',artist:'side A · generated here',url}];loadIdx(0,false)}});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
