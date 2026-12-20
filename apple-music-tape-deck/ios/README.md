@@ -2,7 +2,7 @@
 
 A native SwiftUI tape player for the playlists in your music library, including Apple Music playlists you've added. It has two looks, switched at the top of the screen:
 
-- **Pocket** (the default): a compact gunmetal personal cassette player, barely bigger than its tape. Soft-touch keys on the top edge (Stop, Rew, FF and a copper Play), a tinted glass door showing a clear-shell cassette that tilts open when you load a tape, a knurled side wheel for hiss, and a headphone socket that picks the audio output (AirPods, Bluetooth, AirPlay). The song, progress and tape type (Normal, Chrome, Metal: less hiss as you go) sit below the player. A web preview of this look is in `preview/pocket.html`.
+- **Pocket** (the default): a tall portrait gunmetal cassette player built round an upright black ribbed cassette (black label with a silver pinstripe, white sprocket hubs, a yellow 90, and the song title handwritten down the side). Soft-touch keys on the top edge (a red Rec for voice breaks, Stop, Rew, FF and a copper Play), a tinted glass door that tips open when you load a tape, tape that runs from the top spool to the bottom one in the centre window, a knurled wheel on the left edge for hiss, NR and play lights, and a headphone socket that picks the audio output (AirPods, Bluetooth, AirPlay). The song, progress, tape type and noise reduction sit below the player. A web preview of this look is in `preview/pocket.html`.
 - **Deck**: the hi-fi cassette deck with VU meters, counter and piano keys.
 
 Both share:
@@ -11,7 +11,7 @@ Both share:
 - Keys with haptics. Rew and FF latch and really wind through the track. On the Deck, long-press the keys for previous and next track; the Pocket has small skip buttons.
 - The track title and artist are handwritten on the cassette label, with the album art beside them
 - "Load a tape" shelf: pick one of the playlists in your music library
-- Hiss (fader on the Deck, thumbwheel on the Pocket) that lays tape hiss over the music
+- Hiss (fader on the Deck, side wheel on the Pocket) that lays tape hiss over the music
 
 ## What you need
 
