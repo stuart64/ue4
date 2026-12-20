@@ -31,6 +31,15 @@ final class MusicController: ObservableObject {
     }
     /// Also bend the music's pitch while spooling. Off by default: each speed change makes the Music app
     /// re-time its audio, which can stutter.
+    /// A quick jolt of the phone makes the music warble.
+    @Published var wobbleOnShake: Bool = UserDefaults.standard.object(forKey: "wobbleOnShake") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(wobbleOnShake, forKey: "wobbleOnShake") }
+    }
+    /// -1 rewinding, 1 fast-forwarding, 0 not winding. Winding is done here rather than with the
+    /// Music app's own seeking, so it works from any state and carries on across songs.
+    @Published private(set) var winding = 0
+    private var windTimer: Timer?
+    private var lastWobble = Date.distantPast
     @Published var bendPitch: Bool = UserDefaults.standard.bool(forKey: "bendPitch") {
         didSet { UserDefaults.standard.set(bendPitch, forKey: "bendPitch") }
     }
@@ -88,7 +97,8 @@ final class MusicController: ObservableObject {
 
     /// Fallback (shuffle, skips): a song with a break just started, so rewind it and play the break first.
     private func nowPlayingChanged() {
-        guard breakNow == nil, let tape = currentTape, let item = player.nowPlayingItem else { return }
+        // Winding past a song doesn't stop for its voice break; it plays if you press Play at its start.
+        guard breakNow == nil, winding == 0, let tape = currentTape, let item = player.nowPlayingItem else { return }
         if item.persistentID == handledSong { return }
         guard let clip = breaks.breakBefore(song: item.persistentID, in: tape.id) else {
             handledSong = nil
@@ -199,7 +209,7 @@ final class MusicController: ObservableObject {
     func play() async {
         if breakNow != nil { return }
         guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
-        if isSeeking { player.endSeeking() }
+        endWinding()
         rampTask?.cancel()
         // Start in one clean step. The reels and motor sound still spool up on screen.
         guard spool && bendPitch else {
@@ -220,7 +230,7 @@ final class MusicController: ObservableObject {
 
     func stop() {
         if breakNow != nil { breakEnded(resume: false); player.pause(); return }
-        if isSeeking { player.endSeeking() }
+        if winding != 0 { endWinding(); return }
         rampTask?.cancel()
         guard spool && bendPitch, player.playbackState == .playing else { player.pause(); return }
         // Pitch bend: the motor drags the music down in three steps before it pauses.
@@ -234,15 +244,74 @@ final class MusicController: ObservableObject {
         }
     }
 
-    /// Rew/FF latch like a real deck: press once to wind, again (or Play/Stop) to release.
+    /// Rew/FF latch like a real deck: press once to wind, the same key again (or Play or Stop) to release,
+    /// or the other winding key to change direction. The music is quiet while winding, as on tape, and
+    /// winding runs on into the next or previous song.
     func wind(forward: Bool) {
-        let state = player.playbackState
-        if (forward && state == .seekingForward) || (!forward && state == .seekingBackward) {
-            player.endSeeking()
-            return
+        if breakNow != nil { skipBreak() }
+        guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
+        let dir = forward ? 1 : -1
+        if winding == dir { endWinding(); return }
+        rampTask?.cancel()
+        if player.playbackState == .seekingForward || player.playbackState == .seekingBackward { player.endSeeking() }
+        if player.playbackState == .playing { player.pause() }
+        winding = dir
+        windTimer?.invalidate()
+        windTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.windStep() }
         }
-        if isSeeking { player.endSeeking() }
-        forward ? player.beginSeekingForward() : player.beginSeekingBackward()
+    }
+
+    private func windStep() {
+        guard winding != 0, let item = player.nowPlayingItem else { endWinding(); return }
+        let step = 1.4 * Double(winding)              // about 14× speed
+        let duration = item.playbackDuration
+        let t = player.currentPlaybackTime.isFinite ? player.currentPlaybackTime : 0
+        let next = t + step
+        if winding > 0 && duration > 0 && next >= duration - 0.5 {
+            // Wind on into the next song.
+            player.skipToNextItem()
+            if player.nowPlayingItem == nil { endWinding() }
+        } else if winding < 0 && next <= 0 {
+            if t <= 0.5 {
+                // Already at the start: wind back into the end of the song before.
+                let before = player.nowPlayingItem?.persistentID
+                player.skipToPreviousItem()
+                if let d = player.nowPlayingItem?.playbackDuration, player.nowPlayingItem?.persistentID != before, d > 2 {
+                    player.currentPlaybackTime = d - 1
+                } else {
+                    player.currentPlaybackTime = 0
+                    endWinding()
+                }
+            } else {
+                player.currentPlaybackTime = 0
+            }
+        } else {
+            player.currentPlaybackTime = next
+        }
+    }
+
+    private func endWinding() {
+        windTimer?.invalidate()
+        windTimer = nil
+        winding = 0
+    }
+
+    /// A jolt: the tape wobbles. Apple Music audio can't be processed by apps, so the warble comes from
+    /// nudging the Music app's playback speed for a moment.
+    func wobble(strength: Double) {
+        guard wobbleOnShake, breakNow == nil, winding == 0, player.playbackState == .playing,
+              Date().timeIntervalSince(lastWobble) > 0.8 else { return }
+        lastWobble = Date()
+        rampTask?.cancel()
+        let depth = Float(min(1, strength) * 0.12)
+        rampTask = Task { [player] in
+            for rate: Float in [1 - depth, 1 + depth * 0.5, 1] {
+                if Task.isCancelled { return }
+                player.currentPlaybackRate = rate
+                try? await Task.sleep(nanoseconds: 110_000_000)
+            }
+        }
     }
 
     func next() async {
@@ -254,7 +323,4 @@ final class MusicController: ObservableObject {
         if player.currentPlaybackTime > 3 { player.skipToBeginning() } else { player.skipToPreviousItem() }
     }
 
-    private var isSeeking: Bool {
-        player.playbackState == .seekingForward || player.playbackState == .seekingBackward
-    }
 }

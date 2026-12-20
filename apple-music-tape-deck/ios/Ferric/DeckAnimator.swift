@@ -49,6 +49,13 @@ final class DeckAnimator: NSObject, ObservableObject {
         [1.0, 0.6, 0.35][min(2, max(0, tapeType))] * [1.0, 0.4, 0.18][min(2, max(0, noiseReduction))]
     }
     private var primed = false
+    private var joltLeft = 0.0
+
+    /// The phone was jolted: wobble the reels (and, through MusicController, the music).
+    func jolt(strength: Double) {
+        guard frame.isPlaying || frame.seek != 0 else { return }
+        joltLeft = 0.5 * min(1, strength)
+    }
     private var wasPlaying = false
     private var wasWinding = false
 
@@ -81,7 +88,7 @@ final class DeckAnimator: NSObject, ObservableObject {
         var f = frame
         let state = player.playbackState
         f.isPlaying = state == .playing
-        f.seek = state == .seekingForward ? 1 : state == .seekingBackward ? -1 : 0
+        f.seek = music?.winding ?? (state == .seekingForward ? 1 : state == .seekingBackward ? -1 : 0)
 
         let item = player.nowPlayingItem
         if let item {
@@ -122,6 +129,11 @@ final class DeckAnimator: NSObject, ObservableObject {
         let rate = Double(player.currentPlaybackRate)
         let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? (rate > 0 && music?.breakNow == nil ? min(1.2, rate) : 1) : 0)
         speed += (target - speed) * min(1, dt * 6)
+        // After a jolt the reels lurch and settle.
+        if joltLeft > 0 {
+            joltLeft = max(0, joltLeft - dt)
+            speed += sin(joltLeft * 40) * joltLeft * 6 * dt * 60 * 0.05
+        }
         let travel = 60 * speed * dt
         f.reelAngleL -= travel / f.packL * 57.2958
         f.reelAngleR -= travel / f.packR * 57.2958

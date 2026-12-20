@@ -83,6 +83,7 @@ struct PocketSettings: View {
                     if music.spool {
                         Toggle("Bend the pitch too (can stutter)", isOn: $music.bendPitch)
                     }
+                    Toggle("Wobble when the phone is jolted", isOn: $music.wobbleOnShake)
                     Toggle("Key sounds", isOn: $deck.keySounds)
                 }
 
@@ -115,7 +116,7 @@ struct PocketSettings: View {
     }
 }
 
-/// The player: a big cassette behind a glass door, small keys on the top edge, and small switches underneath.
+/// The player: a big cassette behind a glass door, with the transport buttons and small switches underneath.
 struct PocketPlayer: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
@@ -125,6 +126,7 @@ struct PocketPlayer: View {
     var doorOpen: Bool
     @StateObject private var light = MotionLight()
     @State private var wheelStart: Double?
+    @State private var pressed: PocketArt.KeyID?
 
     static let size = CGSize(width: 360, height: 780)
 
@@ -137,7 +139,7 @@ struct PocketPlayer: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
-                    PocketArt.drawBody(&ctx, frame: f, tilt: tilt, tapeType: deck.tapeType, noiseReduction: deck.noiseReduction, hiss: deck.hissLevel)
+                    PocketArt.drawBody(&ctx, frame: f, tilt: tilt, pressed: pressed, tapeType: deck.tapeType, noiseReduction: deck.noiseReduction, hiss: deck.hissLevel)
                 }
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
@@ -159,16 +161,23 @@ struct PocketPlayer: View {
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
         .background(Color(hex: 0x0E0D0C))
-        .onAppear { light.start() }
+        .onAppear {
+            light.onJolt = { [weak m = music, weak d = deck] strength in
+                d?.jolt(strength: strength)
+                m?.wobble(strength: strength)
+            }
+            light.start()
+        }
         .onDisappear { light.stop() }
     }
 
     @ViewBuilder private func controls(s: CGFloat, f: DeckFrame) -> some View {
         ForEach(PocketArt.keys) { key in
-            // Keys are small to look at but get a finger-sized target.
-            hit(key.rect.insetBy(dx: -2, dy: -12), s: s, label: key.label) {
+            hit(key.rect.insetBy(dx: -6, dy: -6), s: s, label: key.label) {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                 deck.sounds.play(.keyDown)
+                pressed = key.id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { if pressed == key.id { pressed = nil } }
                 switch key.id {
                 case .stop:
                     if f.isPlaying || f.seek != 0 {
@@ -227,11 +236,6 @@ struct PocketPlayer: View {
                 deck.hissLevel = min(1, max(0, deck.hissLevel + (dir == .increment ? 0.1 : -0.1)))
             }
 
-        // Headphone socket on the top edge picks the audio output (AirPods, Bluetooth, AirPlay).
-        RoutePicker()
-            .frame(width: 40 * s, height: 30 * s)
-            .position(x: PocketArt.jackRect.midX * s, y: PocketArt.jackRect.midY * s)
-            .accessibilityLabel("Audio output")
     }
 
     private func hit(_ r: CGRect, s: CGFloat, label: String, action: @escaping () -> Void) -> some View {
@@ -249,29 +253,28 @@ enum PocketArt {
     enum KeyID: String, Hashable { case rec, stop, rew, ff, play }
     struct Key: Identifiable {
         let id: KeyID; let rect: CGRect; let label: String
-        var image: UIImage? { UIImage(named: "pocket-key-\(id.rawValue)") }
+        var image: UIImage? { UIImage(named: "pocket-button-\(id.rawValue)") }
     }
 
-    // Design space 360 × 780. The keys stand on the top edge, clear of the Dynamic Island.
-    static let bodyTop: CGFloat = 74
-    static let keys: [Key] = [
-        Key(id: .rec, rect: CGRect(x: 92, y: 54, width: 34, height: 21.6), label: "Record a voice break"),
-        Key(id: .stop, rect: CGRect(x: 131, y: 54, width: 34, height: 21.6), label: "Stop or eject"),
-        Key(id: .rew, rect: CGRect(x: 170, y: 54, width: 34, height: 21.6), label: "Rewind"),
-        Key(id: .ff, rect: CGRect(x: 209, y: 54, width: 34, height: 21.6), label: "Fast forward"),
-        Key(id: .play, rect: CGRect(x: 248, y: 54, width: 38, height: 21.6), label: "Play"),
-    ]
-    static let jackRect = CGRect(x: 36, y: 74, width: 22, height: 6)
-    static let doorFrame = CGRect(x: 10, y: 88, width: 340, height: 538)
-    static let windowRect = CGRect(x: 14, y: 92, width: 332, height: 530)
+    // Design space 360 × 780. The door clears the Dynamic Island; everything you press sits underneath it.
+    static let doorFrame = CGRect(x: 14, y: 54, width: 332, height: 512)
+    static let windowRect = CGRect(x: 18, y: 58, width: 324, height: 504)
     static let windowRadius: CGFloat = 16
     // The cassette (240 × 380 of its own) nearly fills the window.
-    static let cassetteScale: CGFloat = 1.36
+    static let cassetteScale: CGFloat = 1.3
     static let cassetteOrigin = CGPoint(x: windowRect.midX - 120 * cassetteScale, y: windowRect.midY - 190 * cassetteScale)
-    static let counterRect = CGRect(x: 264, y: 642, width: 74, height: 22)
+    static let counterRect = CGRect(x: 264, y: 576, width: 74, height: 22)
+    // Transport buttons: the rendered buttons at 0.85 size, in a row under the door.
+    static let buttonSize = CGSize(width: 36.8, height: 56.4)
+    static let keys: [Key] = {
+        let ids: [(KeyID, String)] = [(.rec, "Record a voice break"), (.stop, "Stop or eject"), (.rew, "Rewind"), (.ff, "Fast forward"), (.play, "Play")]
+        return ids.enumerated().map { i, k in
+            Key(id: k.0, rect: CGRect(x: 59.5 + CGFloat(i) * 50.8, y: 612, width: buttonSize.width, height: buttonSize.height), label: k.1)
+        }
+    }()
     static let tapeSwitch = CGRect(x: 22, y: 694, width: 70, height: 11)
     static let nrSwitch = CGRect(x: 112, y: 694, width: 70, height: 11)
-    static let wheelRect = CGRect(x: 318, y: 684, width: 16, height: 56)
+    static let wheelRect = CGRect(x: 318, y: 682, width: 16, height: 56)
     static let nrLED = CGPoint(x: 216, y: 699), playLED = CGPoint(x: 246, y: 699)
 
     static let plate = UIImage(named: "pocket-plate.jpg")
@@ -295,25 +298,10 @@ enum PocketArt {
         Text(s).font(.system(size: size, weight: weight)).tracking(tracking).foregroundColor(etch.opacity(opacity))
     }
 
-    static var bodyPath: Path {
-        Path(roundedRect: CGRect(x: 0, y: bodyTop, width: 360, height: 780 - bodyTop + 40), cornerRadius: 30)
-    }
+    static var bodyPath: Path { Path(CGRect(x: 0, y: 0, width: 360, height: 780)) }
 
     /// Keys, the aluminium body and its moving light, door frame, etching, counter, switches, lights and wheel.
-    static func drawBody(_ ctx: inout GraphicsContext, frame f: DeckFrame, tilt: CGPoint, tapeType: Int, noiseReduction: Int, hiss: Double) {
-        // Keys stand behind the top edge; a latched key sinks into it.
-        for key in keys {
-            let down = (key.id == .play && f.isPlaying) || (key.id == .ff && f.seek > 0) || (key.id == .rew && f.seek < 0)
-            let r = key.rect.offsetBy(dx: 0, dy: down ? 6 : 0)
-            if let img = key.image { ctx.draw(Image(uiImage: img), in: r) }
-            let ink = key.id == .rec ? Color(hex: 0xC8322A) : (key.id == .play ? Color(hex: 0x5A2A12) : Color(hex: 0x3A3633))
-            ctx.drawLayer { l in
-                l.translateBy(x: r.midX, y: r.minY + 7)
-                l.scaleBy(x: 0.62, y: 0.62)
-                l.fill(symbol(key.id, at: .zero), with: .color(ink.opacity(key.id == .rec ? 0.95 : 0.7)))
-            }
-        }
-
+    static func drawBody(_ ctx: inout GraphicsContext, frame f: DeckFrame, tilt: CGPoint, pressed: KeyID?, tapeType: Int, noiseReduction: Int, hiss: Double) {
         // Brushed aluminium body
         let body = bodyPath
         ctx.drawLayer { l in
@@ -333,14 +321,7 @@ enum PocketArt {
             l.fill(Path(CGRect(x: 0, y: 0, width: 360, height: 780)),
                    with: .linearGradient(Gradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)]),
                                          startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 360, y: 0)))
-            // Top edge: a bright chamfer and its shadow
-            l.fill(Path(CGRect(x: 0, y: bodyTop, width: 360, height: 3)), with: .color(.white.opacity(0.45 + tilt.y * 0.35)))
-            l.fill(Path(CGRect(x: 0, y: bodyTop + 3, width: 360, height: 1.5)), with: .color(.black.opacity(0.25)))
         }
-        ctx.stroke(body, with: .color(.white.opacity(0.25)), lineWidth: 1)
-
-        // Headphone socket
-        ctx.fill(Path(roundedRect: jackRect, cornerRadius: 3), with: .color(Color(hex: 0x141211)))
 
         // Door frame, a dark bevel round the glass
         let frame = Path(roundedRect: doorFrame, cornerRadius: windowRadius + 4)
@@ -349,8 +330,29 @@ enum PocketArt {
         ctx.stroke(Path(roundedRect: doorFrame.insetBy(dx: -0.5, dy: -0.5), cornerRadius: windowRadius + 4.5), with: .color(.white.opacity(0.35)), lineWidth: 1)
 
         // Etching
-        ctx.draw(etched("FERRIC", 11, .heavy, tracking: 4.5, opacity: 0.65), at: CGPoint(x: 22, y: 648), anchor: .leading)
-        ctx.draw(etched("STEREO CASSETTE PLAYER", 6, .medium, tracking: 1.4, opacity: 0.55), at: CGPoint(x: 22, y: 662), anchor: .leading)
+        ctx.draw(etched("FERRIC", 11, .heavy, tracking: 4.5, opacity: 0.65), at: CGPoint(x: 22, y: 582), anchor: .leading)
+        ctx.draw(etched("STEREO CASSETTE PLAYER", 6, .medium, tracking: 1.4, opacity: 0.55), at: CGPoint(x: 22, y: 596), anchor: .leading)
+
+        // Transport buttons. A latched or pressed button is pushed in: darker, its top lip in shadow.
+        for key in keys {
+            let r = key.rect
+            if let img = key.image {
+                ctx.draw(Image(uiImage: img), in: r.insetBy(dx: -r.width * 10 / 130, dy: -r.height * 10 / 199))
+            }
+            let latched = (key.id == .play && f.isPlaying) || (key.id == .ff && f.seek > 0) || (key.id == .rew && f.seek < 0)
+            let down = latched || pressed == key.id
+            let face = r.insetBy(dx: 2.5, dy: 2.5)
+            if down {
+                ctx.fill(Path(roundedRect: face, cornerRadius: 5), with: .color(.black.opacity(0.22)))
+                ctx.fill(Path(roundedRect: CGRect(x: face.minX, y: face.minY, width: face.width, height: 5), cornerRadius: 3),
+                         with: .linearGradient(Gradient(colors: [.black.opacity(0.35), .clear]), startPoint: CGPoint(x: 0, y: face.minY), endPoint: CGPoint(x: 0, y: face.minY + 5)))
+            }
+            let ink = key.id == .rec ? Color(hex: 0xC8322A) : (key.id == .play ? Color(hex: 0x4E220E) : Color(hex: 0x2F2C2A))
+            ctx.drawLayer { l in
+                l.translateBy(x: r.midX, y: r.midY + (down ? 1.5 : 0))
+                l.fill(symbol(key.id, at: .zero), with: .color(ink.opacity(key.id == .rec ? 0.95 : 0.75)))
+            }
+        }
 
         // Counter window: the time in white on black. Tap it for settings.
         let cw = Path(roundedRect: counterRect, cornerRadius: 4)
