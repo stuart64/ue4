@@ -1,7 +1,6 @@
 import SwiftUI
 import UIKit
 import AVKit
-import MusicKit
 
 /// "Ferric Pocket": an original compact personal cassette player look.
 /// The player is drawn in a 360 × 300 design space (the same coordinates as preview/pocket.html) and scaled to fit;
@@ -64,7 +63,7 @@ struct PocketView: View {
             }
             .buttonStyle(.plain)
             .padding(.top, 22)
-            .disabled(music.authStatus != .authorized)
+            .disabled(!music.isAuthorized)
         }
     }
 }

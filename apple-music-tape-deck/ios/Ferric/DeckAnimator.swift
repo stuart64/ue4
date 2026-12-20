@@ -1,12 +1,13 @@
 import SwiftUI
-import MusicKit
+import MediaPlayer
+import UIKit
 import QuartzCore
 
 /// Everything the deck draws in one frame.
 struct DeckFrame {
     var title = "Blank tape"
     var artist = "Press Eject to load"
-    var artwork: Artwork?
+    var artwork: UIImage?
     var time: TimeInterval = 0
     var duration: TimeInterval = 0
     var progress: Double = 0
@@ -35,14 +36,15 @@ final class DeckAnimator: NSObject, ObservableObject {
     }
     private var hissScale: Double { [1.0, 0.6, 0.35][min(2, max(0, tapeType))] }
 
-    private let player = ApplicationMusicPlayer.shared
+    private let player = MPMusicPlayerController.systemMusicPlayer
     private let hiss = HissEngine()
     private var link: CADisplayLink?
     private var last: CFTimeInterval = 0
     private var speed = 0.0
     private var counterZero: TimeInterval = 0
     private var phase = 0.0
-    private var lastEntryID: String?
+    private var lastItemID: MPMediaEntityPersistentID?
+    private var cachedArtwork: UIImage?
 
     override init() {
         super.init()
@@ -52,7 +54,7 @@ final class DeckAnimator: NSObject, ObservableObject {
         self.link = link
     }
 
-    func resetCounter() { counterZero = player.playbackTime }
+    func resetCounter() { counterZero = player.currentPlaybackTime }
 
     @objc private func tick(_ link: CADisplayLink) {
         let now = link.timestamp
@@ -60,25 +62,28 @@ final class DeckAnimator: NSObject, ObservableObject {
         last = now
 
         var f = frame
-        let status = player.state.playbackStatus
-        f.isPlaying = status == .playing
-        f.seek = status == .seekingForward ? 1 : status == .seekingBackward ? -1 : 0
+        let state = player.playbackState
+        f.isPlaying = state == .playing
+        f.seek = state == .seekingForward ? 1 : state == .seekingBackward ? -1 : 0
 
-        let entry = player.queue.currentEntry
-        if let entry {
-            f.title = entry.title
-            f.artist = entry.subtitle ?? ""
-            f.artwork = entry.artwork
-            if entry.id != lastEntryID { lastEntryID = entry.id; counterZero = 0 }
-            switch entry.item {
-            case .song(let song)?: f.duration = song.duration ?? 0
-            case .musicVideo(let video)?: f.duration = video.duration ?? 0
-            default: f.duration = 0
+        let item = player.nowPlayingItem
+        if let item {
+            f.title = item.title ?? "Untitled"
+            f.artist = item.artist ?? ""
+            if item.persistentID != lastItemID {
+                // Reading artwork is slow, so only do it when the song changes.
+                lastItemID = item.persistentID
+                counterZero = 0
+                cachedArtwork = item.artwork?.image(at: CGSize(width: 120, height: 120))
             }
+            f.artwork = cachedArtwork
+            f.duration = item.playbackDuration
         } else {
             f.title = "Blank tape"; f.artist = "Press Eject to load"; f.artwork = nil; f.duration = 0
+            lastItemID = nil
         }
-        f.time = entry == nil ? 0 : player.playbackTime
+        let t = player.currentPlaybackTime
+        f.time = item == nil || !t.isFinite ? 0 : t
         f.progress = f.duration > 0 ? min(1, max(0, f.time / f.duration)) : 0
 
         // Tape packs: the area of tape is conserved as it moves from left to right.

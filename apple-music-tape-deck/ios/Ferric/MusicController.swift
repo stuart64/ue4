@@ -1,107 +1,79 @@
 import Foundation
-import MusicKit
+import MediaPlayer
 
-/// Talks to Apple Music: access, subscription, search, library playlists and the transport.
+/// One playlist from the user's library, ready to show on the tape shelf.
+struct TapePlaylist: Identifiable {
+    let id: MPMediaEntityPersistentID
+    let name: String
+    let count: Int
+    let artwork: UIImage?
+    let playlist: MPMediaPlaylist
+}
+
+/// Plays the user's library playlists through the Music app's own player (MediaPlayer framework).
+/// This needs no paid developer account and no MusicKit setup: only permission to read the media library.
 @MainActor
 final class MusicController: ObservableObject {
-    @Published var authStatus: MusicAuthorization.Status = MusicAuthorization.currentStatus
-    @Published var canPlayCatalog = false
-    @Published var canOfferSubscription = false
-    @Published var searchResults: MusicItemCollection<Song> = []
-    @Published var playlists: MusicItemCollection<Playlist> = []
+    @Published var authStatus: MPMediaLibraryAuthorizationStatus = MPMediaLibrary.authorizationStatus()
+    @Published var playlists: [TapePlaylist] = []
     @Published var message: String?
     @Published var busy = false
 
-    let player = ApplicationMusicPlayer.shared
-    private var subscriptionTask: Task<Void, Never>?
+    /// The Music app's player: Ferric controls and shows whatever it is playing.
+    let player = MPMusicPlayerController.systemMusicPlayer
 
-    init() {
-        if authStatus == .authorized { watchSubscription() }
-    }
+    var isAuthorized: Bool { authStatus == .authorized }
 
     func requestAccess() async {
-        authStatus = await MusicAuthorization.request()
-        if authStatus == .authorized {
-            watchSubscription()
+        authStatus = await withCheckedContinuation { cont in
+            MPMediaLibrary.requestAuthorization { cont.resume(returning: $0) }
+        }
+        if isAuthorized {
+            loadPlaylists()
         } else {
-            message = "Ferric needs access to Apple Music. You can allow it in Settings › Ferric."
+            message = "Ferric needs access to your music. Turn on Media & Apple Music for Ferric in the Settings app."
         }
     }
 
-    private func watchSubscription() {
-        subscriptionTask?.cancel()
-        subscriptionTask = Task { [weak self] in
-            for await sub in MusicSubscription.subscriptionUpdates {
-                self?.canPlayCatalog = sub.canPlayCatalogContent
-                self?.canOfferSubscription = sub.canBecomeSubscriber
+    // MARK: Playlists
+
+    func loadPlaylists() {
+        guard isAuthorized else { return }
+        busy = true; defer { busy = false }
+        let found = (MPMediaQuery.playlists().collections as? [MPMediaPlaylist]) ?? []
+        playlists = found
+            .filter { $0.count > 0 }
+            .map { p in
+                let art = p.representativeItem?.artwork?.image(at: CGSize(width: 88, height: 88))
+                return TapePlaylist(id: p.persistentID, name: p.name ?? "Untitled playlist", count: p.count, artwork: art, playlist: p)
             }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        if playlists.isEmpty {
+            message = "No playlists found. Make or add one in the Music app, then try again."
         }
     }
 
-    // MARK: Browsing
-
-    func search(_ term: String) async {
-        let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { searchResults = []; return }
-        busy = true; defer { busy = false }
-        do {
-            var request = MusicCatalogSearchRequest(term: term, types: [Song.self])
-            request.limit = 25
-            searchResults = try await request.response().songs
-        } catch {
-            message = "Search failed: \(error.localizedDescription)"
-        }
-    }
-
-    func loadPlaylists() async {
-        busy = true; defer { busy = false }
-        do {
-            let request = MusicLibraryRequest<Playlist>()
-            playlists = try await request.response().items
-        } catch {
-            message = "Couldn't read your playlists: \(error.localizedDescription)"
-        }
-    }
-
-    // MARK: Loading tapes
-
-    func play(songs: MusicItemCollection<Song>, startingAt song: Song) async {
-        player.queue = ApplicationMusicPlayer.Queue(for: songs, startingAt: song)
-        await start()
-    }
-
-    func play(playlist: Playlist) async {
-        busy = true; defer { busy = false }
-        do {
-            let detailed = try await playlist.with([.tracks])
-            guard let tracks = detailed.tracks, !tracks.isEmpty else {
-                message = "That playlist is empty."
-                return
+    func play(_ tape: TapePlaylist) {
+        player.setQueue(with: tape.playlist)
+        player.prepareToPlay { [weak self] error in
+            Task { @MainActor in
+                if let error {
+                    self?.message = "Couldn't load that playlist: \(error.localizedDescription)"
+                } else {
+                    self?.player.play()
+                }
             }
-            player.queue = ApplicationMusicPlayer.Queue(for: tracks, startingAt: nil)
-            await start()
-        } catch {
-            message = "Couldn't open that playlist: \(error.localizedDescription)"
-        }
-    }
-
-    private func start() async {
-        do {
-            try await player.prepareToPlay()
-            try await player.play()
-        } catch {
-            message = "Playback failed: \(error.localizedDescription)"
         }
     }
 
     // MARK: Transport keys
 
-    var hasTape: Bool { player.queue.currentEntry != nil }
+    var hasTape: Bool { player.nowPlayingItem != nil }
 
     func play() async {
-        guard hasTape else { message = "Load a tape first: press Eject."; return }
+        guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
         if isSeeking { player.endSeeking() }
-        do { try await player.play() } catch { message = "Playback failed: \(error.localizedDescription)" }
+        player.play()
     }
 
     func stop() {
@@ -111,8 +83,8 @@ final class MusicController: ObservableObject {
 
     /// Rew/FF latch like a real deck: press once to wind, again (or Play/Stop) to release.
     func wind(forward: Bool) {
-        let status = player.state.playbackStatus
-        if (forward && status == .seekingForward) || (!forward && status == .seekingBackward) {
+        let state = player.playbackState
+        if (forward && state == .seekingForward) || (!forward && state == .seekingBackward) {
             player.endSeeking()
             return
         }
@@ -120,17 +92,13 @@ final class MusicController: ObservableObject {
         forward ? player.beginSeekingForward() : player.beginSeekingBackward()
     }
 
-    func next() async {
-        do { try await player.skipToNextEntry() } catch { message = "Nothing after this track." }
-    }
+    func next() async { player.skipToNextItem() }
 
     func previous() async {
-        if player.playbackTime > 3 { player.restartCurrentEntry(); return }
-        do { try await player.skipToPreviousEntry() } catch { player.restartCurrentEntry() }
+        if player.currentPlaybackTime > 3 { player.skipToBeginning() } else { player.skipToPreviousItem() }
     }
 
     private var isSeeking: Bool {
-        let s = player.state.playbackStatus
-        return s == .seekingForward || s == .seekingBackward
+        player.playbackState == .seekingForward || player.playbackState == .seekingBackward
     }
 }

@@ -1,6 +1,5 @@
 import SwiftUI
 import UIKit
-import MusicKit
 
 // MARK: - Cassette
 
@@ -22,7 +21,8 @@ struct CassetteView: View {
                     drawBase(&ctx)
                 }
                 if let art = frame.artwork {
-                    ArtworkImage(art, width: 48 * s, height: 48 * s)
+                    Image(uiImage: art).resizable().scaledToFill()
+                        .frame(width: 48 * s, height: 48 * s)
                         .clipShape(RoundedRectangle(cornerRadius: 3 * s))
                         .offset(x: 38 * s, y: 96 * s)
                 }

@@ -1,11 +1,9 @@
 import SwiftUI
-import MusicKit
 
 struct ContentView: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
     @State private var showLibrary = false
-    @State private var showOffer = false
     @AppStorage("skin") private var skin = "pocket"
 
     var body: some View {
@@ -15,7 +13,7 @@ struct ContentView: View {
         .sheet(isPresented: $showLibrary) {
             LibraryView().environmentObject(music)
         }
-        .musicSubscriptionOffer(isPresented: $showOffer)
+        .onAppear { if music.isAuthorized { music.loadPlaylists() } }
     }
 
     private var skinSwitch: some View {
@@ -29,10 +27,8 @@ struct ContentView: View {
 
     private var gates: some View {
         Group {
-            if music.authStatus != .authorized {
+            if !music.isAuthorized {
                 accessCard
-            } else if !music.canPlayCatalog {
-                subscriptionCard
             }
         }
     }
@@ -98,7 +94,7 @@ struct ContentView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.ferricAccent)
-                .disabled(music.authStatus != .authorized)
+                .disabled(!music.isAuthorized)
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 32)
@@ -207,25 +203,10 @@ struct ContentView: View {
     private var accessCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Connect Apple Music").font(.headline)
-            Text("Ferric plays your Apple Music library and the full catalogue through the deck.")
+            Text("Ferric plays the playlists in your music library through the tape player.")
                 .font(.subheadline).foregroundColor(.secondary)
             Button("Allow access") { Task { await music.requestAccess() } }
                 .buttonStyle(.borderedProminent).tint(.ferricAccent)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
-    }
-
-    private var subscriptionCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("No Apple Music subscription found").font(.headline)
-            Text("You can browse, but playing catalogue songs needs an active subscription.")
-                .font(.subheadline).foregroundColor(.secondary)
-            if music.canOfferSubscription {
-                Button("See Apple Music offer") { showOffer = true }
-                    .buttonStyle(.bordered)
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

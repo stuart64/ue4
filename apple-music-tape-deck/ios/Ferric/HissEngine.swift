@@ -47,7 +47,8 @@ final class HissEngine {
         state.target = target
         if target > 0 && !running {
             do {
-                try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default)
+                // Mix with the Music app instead of interrupting it.
+                try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
                 try AVAudioSession.sharedInstance().setActive(true)
                 try engine.start()
                 running = true
