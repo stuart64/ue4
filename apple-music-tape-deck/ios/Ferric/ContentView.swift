@@ -14,6 +14,7 @@ struct ContentView: View {
             LibraryView().environmentObject(music)
         }
         .onAppear { if music.isAuthorized { music.loadPlaylists() } }
+        .onChange(of: showLibrary) { open in if open { deck.sounds.play(.door) } }
     }
 
     private var skinSwitch: some View {

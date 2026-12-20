@@ -24,6 +24,12 @@ final class MusicController: ObservableObject {
 
     var isAuthorized: Bool { authStatus == .authorized }
 
+    /// Spin the music up on Play and slow it down on Stop, like a tape motor.
+    @Published var spool: Bool = UserDefaults.standard.object(forKey: "spool") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(spool, forKey: "spool") }
+    }
+    private var rampTask: Task<Void, Never>?
+
     func requestAccess() async {
         authStatus = await withCheckedContinuation { cont in
             MPMediaLibrary.requestAuthorization { cont.resume(returning: $0) }
@@ -73,12 +79,37 @@ final class MusicController: ObservableObject {
     func play() async {
         guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
         if isSeeking { player.endSeeking() }
+        rampTask?.cancel()
         player.play()
+        guard spool else { player.currentPlaybackRate = 1; return }
+        // Spool up: start slow and ease up to normal speed over about half a second.
+        rampTask = Task { [player] in
+            let steps = 10
+            for i in 0...steps {
+                if Task.isCancelled { return }
+                let p = Float(i) / Float(steps)
+                player.currentPlaybackRate = 0.5 + 0.5 * (1 - (1 - p) * (1 - p))
+                try? await Task.sleep(nanoseconds: 45_000_000)
+            }
+            player.currentPlaybackRate = 1
+        }
     }
 
     func stop() {
         if isSeeking { player.endSeeking() }
-        player.pause()
+        rampTask?.cancel()
+        guard spool, player.playbackState == .playing else { player.pause(); return }
+        // Slow down: the motor coasts to a stop before the music pauses.
+        rampTask = Task { [player] in
+            let steps = 10
+            for i in 0...steps {
+                if Task.isCancelled { return }
+                let p = Float(i) / Float(steps)
+                player.currentPlaybackRate = max(0.25, 1 - 0.75 * p * p)
+                try? await Task.sleep(nanoseconds: 45_000_000)
+            }
+            if !Task.isCancelled { player.pause() }
+        }
     }
 
     /// Rew/FF latch like a real deck: press once to wind, again (or Play/Stop) to release.

@@ -34,7 +34,21 @@ final class DeckAnimator: NSObject, ObservableObject {
     @Published var tapeType: Int = UserDefaults.standard.integer(forKey: "tapeType") {
         didSet { UserDefaults.standard.set(tapeType, forKey: "tapeType") }
     }
-    private var hissScale: Double { [1.0, 0.6, 0.35][min(2, max(0, tapeType))] }
+    /// 0 off, 1 NR, 2 NR+: noise reduction, which cuts the hiss further.
+    @Published var noiseReduction: Int = UserDefaults.standard.integer(forKey: "noiseReduction") {
+        didSet { UserDefaults.standard.set(noiseReduction, forKey: "noiseReduction") }
+    }
+    /// Mechanical key, motor and door sounds.
+    @Published var keySounds: Bool = UserDefaults.standard.object(forKey: "keySounds") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(keySounds, forKey: "keySounds"); sounds.enabled = keySounds }
+    }
+    let sounds = TapeSounds()
+    private var hissScale: Double {
+        [1.0, 0.6, 0.35][min(2, max(0, tapeType))] * [1.0, 0.4, 0.18][min(2, max(0, noiseReduction))]
+    }
+    private var primed = false
+    private var wasPlaying = false
+    private var wasWinding = false
 
     private let player = MPMusicPlayerController.systemMusicPlayer
     private let hiss = HissEngine()
@@ -48,6 +62,7 @@ final class DeckAnimator: NSObject, ObservableObject {
 
     override init() {
         super.init()
+        sounds.enabled = keySounds
         let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
@@ -92,7 +107,9 @@ final class DeckAnimator: NSObject, ObservableObject {
         f.packR = (rMin * rMin + area * f.progress).squareRoot()
 
         // Capstan speed eases in and out, so the reels spin up and coast down.
-        let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? 1 : 0)
+        // While playing, follow the real playback rate so the reels spool up and slow down with the music.
+        let rate = Double(player.currentPlaybackRate)
+        let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? (rate > 0 ? min(1.2, rate) : 1) : 0)
         speed += (target - speed) * min(1, dt * 6)
         let travel = 60 * speed * dt
         f.reelAngleL -= travel / f.packL * 57.2958
@@ -115,6 +132,15 @@ final class DeckAnimator: NSObject, ObservableObject {
         f.vuR += (min(3.5, levelR) - f.vuR) * min(1, dt * (levelR > f.vuR ? 9 : 4))
 
         hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched)
+
+        // Motor sounds follow the real player state, whichever way it changed.
+        if primed {
+            if f.isPlaying != wasPlaying { sounds.play(f.isPlaying ? .motorStart : .motorStop) }
+            if (f.seek != 0) != wasWinding { sounds.setWinding(f.seek != 0) }
+        }
+        primed = true
+        wasPlaying = f.isPlaying
+        wasWinding = f.seek != 0
         frame = f
     }
 }

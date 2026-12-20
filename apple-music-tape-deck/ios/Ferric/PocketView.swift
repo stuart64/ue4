@@ -16,6 +16,8 @@ struct PocketView: View {
         let f = deck.frame
         VStack(alignment: .leading, spacing: 0) {
             PocketPlayer(showLibrary: $showLibrary, doorOpen: doorOpen)
+                .onChange(of: deck.tapeType) { _ in deck.sounds.play(.keyUp) }
+                .onChange(of: deck.noiseReduction) { _ in deck.sounds.play(.keyUp) }
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(f.title)
@@ -51,6 +53,30 @@ struct PocketView: View {
             }
             .pickerStyle(.segmented)
             .padding(.top, 8)
+
+            Text("Noise reduction")
+                .font(.system(size: 13))
+                .foregroundColor(PocketArt.textFaint)
+                .padding(.top, 18)
+            Picker("Noise reduction", selection: $deck.noiseReduction) {
+                Text("Off").tag(0)
+                Text("NR").tag(1)
+                Text("NR+").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 8)
+
+            VStack(spacing: 0) {
+                Toggle("Spool up and slow down", isOn: $music.spool)
+                    .padding(.vertical, 10)
+                Divider().overlay(Color(hex: 0x3A3532))
+                Toggle("Key sounds", isOn: $deck.keySounds)
+                    .padding(.vertical, 10)
+            }
+            .font(.system(size: 16))
+            .foregroundColor(PocketArt.text)
+            .tint(PocketArt.copper)
+            .padding(.top, 14)
 
             Button {
                 showLibrary = true
@@ -101,7 +127,7 @@ struct PocketPlayer: View {
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
-                    PocketArt.drawPlayer(&ctx, frame: f, hiss: deck.hissLevel)
+                    PocketArt.drawPlayer(&ctx, frame: f, hiss: deck.hissLevel, noiseReduction: deck.noiseReduction)
                 }
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
@@ -121,8 +147,15 @@ struct PocketPlayer: View {
         ForEach(PocketArt.keys) { key in
             hit(key.rect.insetBy(dx: -1, dy: -10), s: s, label: key.label) {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+                deck.sounds.play(.keyDown)
                 switch key.id {
-                case .stop: if f.isPlaying || f.seek != 0 { music.stop() } else { showLibrary = true }
+                case .stop:
+                    if f.isPlaying || f.seek != 0 {
+                        deck.sounds.play(.keyUp, after: 0.09)   // the latched key pops back up
+                        music.stop()
+                    } else {
+                        showLibrary = true
+                    }
                 case .rew: music.wind(forward: false)
                 case .ff: music.wind(forward: true)
                 case .play: Task { await music.play() }
@@ -202,7 +235,7 @@ enum PocketArt {
     }
 
     /// Body, keys, wheel and engraving (everything except the door).
-    static func drawPlayer(_ ctx: inout GraphicsContext, frame f: DeckFrame, hiss: Double) {
+    static func drawPlayer(_ ctx: inout GraphicsContext, frame f: DeckFrame, hiss: Double, noiseReduction: Int) {
         ctx.drawLayer { l in
             l.addFilter(.blur(radius: 10))
             l.fill(Path(ellipseIn: CGRect(x: 30, y: 281, width: 300, height: 18)), with: .color(.black.opacity(0.6)))
@@ -257,6 +290,11 @@ enum PocketArt {
         ctx.draw(caps("FERRIC", 9, .bold, tracking: 3, opacity: 0.7), at: CGPoint(x: 36, y: 263), anchor: .leading)
         ctx.draw(caps("STEREO CASSETTE PLAYER", 7, .medium, tracking: 1.2, opacity: 0.45), at: CGPoint(x: 94, y: 263.5), anchor: .leading)
         ctx.draw(caps("BATT", 7, opacity: 0.45), at: CGPoint(x: 310, y: 263.5), anchor: .trailing)
+        // Noise reduction light
+        let nrOn = noiseReduction > 0
+        ctx.draw(caps(noiseReduction == 2 ? "NR+" : "NR", 7, opacity: nrOn ? 0.7 : 0.35), at: CGPoint(x: 268, y: 263.5), anchor: .trailing)
+        ctx.fill(Path(ellipseIn: CGRect(x: 271.4, y: 260.4, width: 5.2, height: 5.2)),
+                 with: .color(nrOn ? Color(hex: 0x6BE38A) : Color(hex: 0x1D2E22)))
         let lit = f.isPlaying || f.seek != 0
         if lit {
             ctx.drawLayer { l in

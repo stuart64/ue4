@@ -30,6 +30,12 @@ Both share:
 3. **Run it on your iPhone.** Turn on Developer Mode on the phone (Settings › Privacy & Security), choose the phone as the run destination and press Run. The first time, trust the developer in Settings › General › VPN & Device Management.
 4. **Use it.** Allow access to your music, then press Stop/Eject, tap the door or press Load a tape, and pick a playlist.
 
+## Tape feel
+
+- **Spool up and slow down:** Play starts the music slow and brings it up to speed; Stop slows it before pausing. The reels follow the real speed. Switch it off below the player.
+- **Key sounds:** mechanical key clunks, the motor spinning up and winding down, a whir while winding, and the door popping open. They are generated in code and mix over the music. Switch them off below the player.
+- **Tape type** (Normal, Chrome, Metal) and **noise reduction** (Off, NR, NR+) both cut the hiss; a green NR light shows on the player when noise reduction is on.
+
 ## How it plays
 
 Ferric drives the Music app's own player. Whatever the Music app is playing shows up on the tape player, and Ferric's keys control it. Songs keep playing when you leave the app, and the Lock Screen shows the Music app's controls.

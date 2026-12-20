@@ -226,6 +226,7 @@ struct UnevenRoundedRectangleCompat: Shape {
 }
 
 struct PianoKey: View {
+    @EnvironmentObject private var deck: DeckAnimator
     let symbol: String
     let label: String
     var latched = false
@@ -235,6 +236,7 @@ struct PianoKey: View {
     var body: some View {
         Button {
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+            deck.sounds.play(.keyDown)
             action()
         } label: {
             VStack(spacing: 4) {
