@@ -2,10 +2,10 @@ import SwiftUI
 import UIKit
 import AVKit
 
-/// "Ferric Pocket": a full-screen brushed-steel faceplate built round an upright black cassette.
-/// The faceplate is rendered artwork (Art/pocket-face.jpg, 3 px per point) laid out in a 360 × 780 design space,
-/// the same coordinates as preview/pocket.html. The cassette, spools, tape, button symbols, counter and lights
-/// are drawn live on top, and invisible controls sit over the buttons, door, counter and wheel.
+/// "Ferric Pocket": a full-screen personal cassette player whose door is almost all tape, like a Walkman-style portable.
+/// Laid out in a 360 × 780 design space (the same coordinates as preview/pocket.html) and scaled to fit.
+/// The brushed aluminium, keys and thumbwheel are rendered artwork (Art/); the light on the metal and glass moves as
+/// you tilt the phone. The cassette, spools, tape, counter, switches and lights are drawn live.
 struct PocketView: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
@@ -112,7 +112,7 @@ struct PocketSettings: View {
     }
 }
 
-/// The faceplate with its touch targets.
+/// The player: a big cassette behind a glass door, small keys on the top edge, and small switches underneath.
 struct PocketPlayer: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
@@ -120,33 +120,34 @@ struct PocketPlayer: View {
     @Binding var showRecorder: Bool
     @Binding var showSettings: Bool
     var doorOpen: Bool
+    @StateObject private var light = MotionLight()
     @State private var wheelStart: Double?
-    @State private var pressed: PocketArt.KeyID?
 
     static let size = CGSize(width: 360, height: 780)
 
     var body: some View {
         let f = deck.frame
         let art = f.artwork ?? music.currentTape?.artwork
+        let tilt = light.tilt
         GeometryReader { geo in
             let s = min(geo.size.width / Self.size.width, geo.size.height / Self.size.height)
             ZStack(alignment: .topLeading) {
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
-                    PocketArt.drawFace(&ctx, frame: f, pressed: pressed, noiseReduction: deck.noiseReduction)
+                    PocketArt.drawBody(&ctx, frame: f, tilt: tilt, tapeType: deck.tapeType, noiseReduction: deck.noiseReduction, hiss: deck.hissLevel)
                 }
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
                     PocketArt.drawCassetteWell(&ctx, frame: f, art: art)
                 }
-                .scaleEffect(doorOpen ? 1.03 : 1, anchor: UnitPoint(x: PocketArt.windowRect.midX / Self.size.width, y: PocketArt.windowRect.midY / Self.size.height))
+                .scaleEffect(doorOpen ? 1.02 : 1, anchor: UnitPoint(x: 0.5, y: PocketArt.windowRect.midY / Self.size.height))
                 Canvas { ctx, _ in
                     ctx.scaleBy(x: s, y: s)
-                    PocketArt.drawGlass(&ctx)
+                    PocketArt.drawGlass(&ctx, tilt: tilt)
                 }
                 // The glass door hinges along its top edge and flips up to change the tape.
-                .rotation3DEffect(.degrees(doorOpen ? 72 : 0), axis: (x: 1, y: 0, z: 0),
-                                  anchor: UnitPoint(x: 0.5, y: PocketArt.windowRect.minY / Self.size.height), perspective: 0.45)
+                .rotation3DEffect(.degrees(doorOpen ? 70 : 0), axis: (x: 1, y: 0, z: 0),
+                                  anchor: UnitPoint(x: 0.5, y: PocketArt.windowRect.minY / Self.size.height), perspective: 0.4)
 
                 controls(s: s, f: f)
             }
@@ -154,20 +155,21 @@ struct PocketPlayer: View {
             .frame(width: Self.size.width * s, height: Self.size.height * s)
             .position(x: geo.size.width / 2, y: geo.size.height / 2)
         }
-        .background(Color(hex: 0x8E8C89))
+        .background(Color(hex: 0x0E0D0C))
+        .onAppear { light.start() }
+        .onDisappear { light.stop() }
     }
 
     @ViewBuilder private func controls(s: CGFloat, f: DeckFrame) -> some View {
         ForEach(PocketArt.keys) { key in
-            hit(key.rect.insetBy(dx: -4, dy: -6), s: s, label: key.label) {
+            // Keys are small to look at but get a finger-sized target.
+            hit(key.rect.insetBy(dx: -2, dy: -12), s: s, label: key.label) {
                 UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
                 deck.sounds.play(.keyDown)
-                pressed = key.id
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { if pressed == key.id { pressed = nil } }
                 switch key.id {
                 case .stop:
                     if f.isPlaying || f.seek != 0 {
-                        deck.sounds.play(.keyUp, after: 0.09)   // the latched button pops back up
+                        deck.sounds.play(.keyUp, after: 0.09)   // the latched key pops back up
                         music.stop()
                     } else {
                         showLibrary = true
@@ -184,22 +186,32 @@ struct PocketPlayer: View {
         }
         .accessibilityHint("Flips the door up to change the tape")
 
-        hit(PocketArt.counterRect.insetBy(dx: -10, dy: -10), s: s, label: "Counter, \(PocketArt.clock(f.time))") {
+        hit(PocketArt.counterRect.insetBy(dx: -8, dy: -10), s: s, label: "Counter, \(PocketArt.clock(f.time))") {
             UISelectionFeedbackGenerator().selectionChanged()
             showSettings = true
         }
         .accessibilityHint("Opens the song and tape settings")
 
+        // Slide switches: tap to move to the next position.
+        hit(PocketArt.tapeSwitch.insetBy(dx: -6, dy: -12), s: s, label: "Tape type, \(["Normal", "Chrome", "Metal"][deck.tapeType])") {
+            UISelectionFeedbackGenerator().selectionChanged()
+            deck.tapeType = (deck.tapeType + 1) % 3
+        }
+        hit(PocketArt.nrSwitch.insetBy(dx: -6, dy: -12), s: s, label: "Noise reduction, \(["Off", "NR", "NR plus"][deck.noiseReduction])") {
+            UISelectionFeedbackGenerator().selectionChanged()
+            deck.noiseReduction = (deck.noiseReduction + 1) % 3
+        }
+
         // Thumbwheel: drag up or down to set the hiss.
         Color.clear
             .contentShape(Rectangle())
-            .frame(width: 60 * s, height: 110 * s)
+            .frame(width: 56 * s, height: 90 * s)
             .position(x: PocketArt.wheelRect.midX * s, y: PocketArt.wheelRect.midY * s)
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { g in
                         if wheelStart == nil { wheelStart = deck.hissLevel; UISelectionFeedbackGenerator().selectionChanged() }
-                        let v = min(1, max(0, (wheelStart ?? 0) - g.translation.height / (200 * s)))
+                        let v = min(1, max(0, (wheelStart ?? 0) - g.translation.height / (160 * s)))
                         if Int(v * 20) != Int(deck.hissLevel * 20) { UISelectionFeedbackGenerator().selectionChanged() }   // detents
                         deck.hissLevel = v
                     }
@@ -211,6 +223,12 @@ struct PocketPlayer: View {
             .accessibilityAdjustableAction { dir in
                 deck.hissLevel = min(1, max(0, deck.hissLevel + (dir == .increment ? 0.1 : -0.1)))
             }
+
+        // Headphone socket on the top edge picks the audio output (AirPods, Bluetooth, AirPlay).
+        RoutePicker()
+            .frame(width: 40 * s, height: 30 * s)
+            .position(x: PocketArt.jackRect.midX * s, y: PocketArt.jackRect.midY * s)
+            .accessibilityLabel("Audio output")
     }
 
     private func hit(_ r: CGRect, s: CGFloat, label: String, action: @escaping () -> Void) -> some View {
@@ -226,26 +244,35 @@ struct PocketPlayer: View {
 
 enum PocketArt {
     enum KeyID: String, Hashable { case rec, stop, rew, ff, play }
-    struct Key: Identifiable { let id: KeyID; let rect: CGRect; let label: String; let caption: String }
+    struct Key: Identifiable {
+        let id: KeyID; let rect: CGRect; let label: String
+        var image: UIImage? { UIImage(named: "pocket-key-\(id.rawValue)") }
+    }
 
-    // Measured from the artwork (px / 3).
+    // Design space 360 × 780. The keys stand on the top edge, clear of the Dynamic Island.
+    static let bodyTop: CGFloat = 74
     static let keys: [Key] = [
-        Key(id: .rec, rect: CGRect(x: 45.3, y: 494, width: 43.4, height: 66.3), label: "Record a voice break", caption: "REC"),
-        Key(id: .stop, rect: CGRect(x: 101.3, y: 494, width: 43.4, height: 66.3), label: "Stop or eject", caption: "STOP"),
-        Key(id: .rew, rect: CGRect(x: 157, y: 494, width: 43.7, height: 66.3), label: "Rewind", caption: "REW"),
-        Key(id: .ff, rect: CGRect(x: 213, y: 494, width: 43.3, height: 66.3), label: "Fast forward", caption: "FF"),
-        Key(id: .play, rect: CGRect(x: 268.7, y: 494, width: 43.6, height: 66.3), label: "Play", caption: "PLAY"),
+        Key(id: .rec, rect: CGRect(x: 92, y: 54, width: 34, height: 21.6), label: "Record a voice break"),
+        Key(id: .stop, rect: CGRect(x: 131, y: 54, width: 34, height: 21.6), label: "Stop or eject"),
+        Key(id: .rew, rect: CGRect(x: 170, y: 54, width: 34, height: 21.6), label: "Rewind"),
+        Key(id: .ff, rect: CGRect(x: 209, y: 54, width: 34, height: 21.6), label: "Fast forward"),
+        Key(id: .play, rect: CGRect(x: 248, y: 54, width: 38, height: 21.6), label: "Play"),
     ]
-
-    static let face = UIImage(named: "pocket-face.jpg")
-    static let windowRect = CGRect(x: 79, y: 99.7, width: 204.3, height: 265.3)
-    static let windowRadius: CGFloat = 22
-    static let counterRect = CGRect(x: 136.7, y: 397.7, width: 87, height: 22.3)
-    static let wheelRect = CGRect(x: 40, y: 657, width: 17, height: 78)
-    static let nrLED = CGPoint(x: 283.7, y: 703.7), playLED = CGPoint(x: 310.3, y: 703.7)
-    // The cassette (240 × 380 of its own) sits centred in the window.
-    static let cassetteScale: CGFloat = 0.64
+    static let jackRect = CGRect(x: 36, y: 74, width: 22, height: 6)
+    static let doorFrame = CGRect(x: 10, y: 88, width: 340, height: 538)
+    static let windowRect = CGRect(x: 14, y: 92, width: 332, height: 530)
+    static let windowRadius: CGFloat = 16
+    // The cassette (240 × 380 of its own) nearly fills the window.
+    static let cassetteScale: CGFloat = 1.36
     static let cassetteOrigin = CGPoint(x: windowRect.midX - 120 * cassetteScale, y: windowRect.midY - 190 * cassetteScale)
+    static let counterRect = CGRect(x: 264, y: 642, width: 74, height: 22)
+    static let tapeSwitch = CGRect(x: 22, y: 694, width: 70, height: 11)
+    static let nrSwitch = CGRect(x: 112, y: 694, width: 70, height: 11)
+    static let wheelRect = CGRect(x: 318, y: 684, width: 16, height: 56)
+    static let nrLED = CGPoint(x: 216, y: 699), playLED = CGPoint(x: 246, y: 699)
+
+    static let plate = UIImage(named: "pocket-plate.jpg")
+    static let wheel = UIImage(named: "pocket-wheel")
 
     // Palette
     static let text = Color(hex: 0xEFE9E2), textDim = Color(hex: 0xB5ACA3), textFaint = Color(hex: 0x9B928A)
@@ -260,58 +287,129 @@ enum PocketArt {
     static let tape = Gradient(stops: [.init(color: Color(hex: 0x4A2C1C), location: 0.6), .init(color: Color(hex: 0x2A170D), location: 0.94),
                                       .init(color: Color(hex: 0x160C07), location: 1)])
 
-    /// Dark lettering etched into the steel.
-    static func etched(_ s: String, _ size: CGFloat, _ weight: Font.Weight = .semibold, tracking: CGFloat = 1, opacity: Double = 0.6) -> Text {
+    /// Dark lettering etched into the aluminium.
+    static func etched(_ s: String, _ size: CGFloat, _ weight: Font.Weight = .semibold, tracking: CGFloat = 1, opacity: Double = 0.7) -> Text {
         Text(s).font(.system(size: size, weight: weight)).tracking(tracking).foregroundColor(etch.opacity(opacity))
     }
 
-    /// The faceplate, button symbols and states, etching, counter and lights.
-    static func drawFace(_ ctx: inout GraphicsContext, frame f: DeckFrame, pressed: KeyID?, noiseReduction: Int) {
-        if let face { ctx.draw(Image(uiImage: face), in: CGRect(origin: .zero, size: PocketPlayer.size)) }
+    static var bodyPath: Path {
+        Path(roundedRect: CGRect(x: 0, y: bodyTop, width: 360, height: 780 - bodyTop + 40), cornerRadius: 30)
+    }
 
-        ctx.draw(etched("FERRIC", 11, .heavy, tracking: 5, opacity: 0.55), at: CGPoint(x: 180, y: 450))
-        ctx.draw(etched("STEREO CASSETTE PLAYER", 6.5, .medium, tracking: 1.6, opacity: 0.6), at: CGPoint(x: 180, y: 464))
-
+    /// Keys, the aluminium body and its moving light, door frame, etching, counter, switches, lights and wheel.
+    static func drawBody(_ ctx: inout GraphicsContext, frame f: DeckFrame, tilt: CGPoint, tapeType: Int, noiseReduction: Int, hiss: Double) {
+        // Keys stand behind the top edge; a latched key sinks into it.
         for key in keys {
-            let latched = (key.id == .play && f.isPlaying) || (key.id == .ff && f.seek > 0) || (key.id == .rew && f.seek < 0)
-            let down = latched || pressed == key.id
-            let r = key.rect.insetBy(dx: 3, dy: 3)
-            if down {
-                // A pushed-in button: darker, with its top lip in shadow.
-                ctx.fill(Path(roundedRect: r, cornerRadius: 6), with: .color(.black.opacity(0.22)))
-                ctx.fill(Path(roundedRect: CGRect(x: r.minX, y: r.minY, width: r.width, height: 5), cornerRadius: 3),
-                         with: .linearGradient(Gradient(colors: [.black.opacity(0.35), .clear]), startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.minY + 5)))
-            }
-            let ink = key.id == .rec ? Color(hex: 0xC8322A) : (key.id == .play ? Color(hex: 0x4E220E) : Color(hex: 0x2F2C2A))
+            let down = (key.id == .play && f.isPlaying) || (key.id == .ff && f.seek > 0) || (key.id == .rew && f.seek < 0)
+            let r = key.rect.offsetBy(dx: 0, dy: down ? 6 : 0)
+            if let img = key.image { ctx.draw(Image(uiImage: img), in: r) }
+            let ink = key.id == .rec ? Color(hex: 0xC8322A) : (key.id == .play ? Color(hex: 0x5A2A12) : Color(hex: 0x3A3633))
             ctx.drawLayer { l in
-                l.translateBy(x: key.rect.midX, y: key.rect.midY + (down ? 1.5 : 0))
-                l.scaleBy(x: 1.15, y: 1.15)
-                l.fill(symbol(key.id, at: .zero), with: .color(ink.opacity(key.id == .rec ? 0.95 : 0.75)))
+                l.translateBy(x: r.midX, y: r.minY + 7)
+                l.scaleBy(x: 0.62, y: 0.62)
+                l.fill(symbol(key.id, at: .zero), with: .color(ink.opacity(key.id == .rec ? 0.95 : 0.7)))
             }
-            ctx.draw(etched(key.caption, 7.5, opacity: 0.8), at: CGPoint(x: key.rect.midX, y: key.rect.maxY + 11.5))
         }
 
-        // Counter: elapsed time in white figures on the black drum.
-        ctx.draw(Text(clock(f.time)).font(.system(size: 15, weight: .semibold, design: .monospaced)).foregroundColor(Color(hex: 0xEDEAE4)),
+        // Brushed aluminium body
+        let body = bodyPath
+        ctx.drawLayer { l in
+            l.clip(to: body)
+            if let plate { l.draw(Image(uiImage: plate), in: CGRect(x: 0, y: 0, width: 360, height: 780)) }
+            // Moving light. Brushed metal throws a streak across its grain, so the highlight is a wide
+            // horizontal band that slides up and down as you tilt, plus a soft bloom that follows left and right.
+            let bandY = 390 - tilt.y * 330
+            l.fill(Path(CGRect(x: 0, y: bandY - 160, width: 360, height: 320)),
+                   with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0.38), location: 0.5),
+                                                          .init(color: .white.opacity(0), location: 1)]),
+                                         startPoint: CGPoint(x: 0, y: bandY - 160), endPoint: CGPoint(x: 0, y: bandY + 160)))
+            let bloom = CGPoint(x: 180 + tilt.x * 220, y: bandY)
+            l.fill(Path(CGRect(x: 0, y: 0, width: 360, height: 780)),
+                   with: .radialGradient(Gradient(colors: [.white.opacity(0.32), .white.opacity(0)]), center: bloom, startRadius: 0, endRadius: 260))
+            // Darker away from the light
+            l.fill(Path(CGRect(x: 0, y: 0, width: 360, height: 780)),
+                   with: .linearGradient(Gradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)]),
+                                         startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 360, y: 0)))
+            // Top edge: a bright chamfer and its shadow
+            l.fill(Path(CGRect(x: 0, y: bodyTop, width: 360, height: 3)), with: .color(.white.opacity(0.45 + tilt.y * 0.2)))
+            l.fill(Path(CGRect(x: 0, y: bodyTop + 3, width: 360, height: 1.5)), with: .color(.black.opacity(0.25)))
+        }
+        ctx.stroke(body, with: .color(.white.opacity(0.25)), lineWidth: 1)
+
+        // Headphone socket
+        ctx.fill(Path(roundedRect: jackRect, cornerRadius: 3), with: .color(Color(hex: 0x141211)))
+
+        // Door frame, a dark bevel round the glass
+        let frame = Path(roundedRect: doorFrame, cornerRadius: windowRadius + 4)
+        ctx.fill(frame, with: .linearGradient(Gradient(colors: [Color(hex: 0x3A3836), Color(hex: 0x1A1918)]),
+                                              startPoint: CGPoint(x: 0, y: doorFrame.minY), endPoint: CGPoint(x: 0, y: doorFrame.maxY)))
+        ctx.stroke(Path(roundedRect: doorFrame.insetBy(dx: -0.5, dy: -0.5), cornerRadius: windowRadius + 4.5), with: .color(.white.opacity(0.35)), lineWidth: 1)
+
+        // Etching
+        ctx.draw(etched("FERRIC", 11, .heavy, tracking: 4.5, opacity: 0.65), at: CGPoint(x: 22, y: 648), anchor: .leading)
+        ctx.draw(etched("STEREO CASSETTE PLAYER", 6, .medium, tracking: 1.4, opacity: 0.55), at: CGPoint(x: 22, y: 662), anchor: .leading)
+
+        // Counter window: the time in white on black. Tap it for settings.
+        let cw = Path(roundedRect: counterRect, cornerRadius: 4)
+        ctx.fill(cw, with: .color(Color(hex: 0x0D0C0C)))
+        ctx.stroke(cw, with: .color(.white.opacity(0.5)), lineWidth: 1)
+        ctx.draw(Text(clock(f.time)).font(.system(size: 13, weight: .semibold, design: .monospaced)).foregroundColor(Color(hex: 0xEDEAE4)),
                  at: CGPoint(x: counterRect.midX, y: counterRect.midY + 0.5))
 
-        // Lights and their etching; the hiss wheel's label.
-        let nrOn = noiseReduction > 0
-        led(&ctx, nrLED, on: nrOn, lit: Color(hex: 0x6BE38A))
+        // Slide switches with their positions etched underneath
+        slideSwitch(&ctx, tapeSwitch, title: "TAPE", stops: ["NORM", "CrO2", "METAL"], at: tapeType)
+        slideSwitch(&ctx, nrSwitch, title: "NR", stops: ["OFF", "NR", "NR+"], at: noiseReduction)
+
+        // Lights
+        led(&ctx, nrLED, on: noiseReduction > 0, lit: Color(hex: 0x6BE38A))
         led(&ctx, playLED, on: f.isPlaying || f.seek != 0, lit: Color(hex: 0xFF7A3D))
-        ctx.draw(etched(noiseReduction == 2 ? "NR+" : "NR", 7, opacity: 0.75), at: CGPoint(x: nrLED.x, y: nrLED.y + 18.5))
-        ctx.draw(etched("PLAY", 7, opacity: 0.75), at: CGPoint(x: playLED.x, y: playLED.y + 18.5))
-        ctx.draw(etched("HISS", 7, opacity: 0.75), at: CGPoint(x: wheelRect.maxX + 15, y: wheelRect.midY - 2), anchor: .leading)
+        ctx.draw(etched("NR", 6, opacity: 0.6), at: CGPoint(x: nrLED.x, y: nrLED.y + 13))
+        ctx.draw(etched("PLAY", 6, opacity: 0.6), at: CGPoint(x: playLED.x, y: playLED.y + 13))
+
+        // Thumbwheel in its slot; its ridges catch the light as it turns.
+        if let wheel { ctx.draw(Image(uiImage: wheel), in: wheelRect) }
+        let turn = (hiss * 8).truncatingRemainder(dividingBy: 1)
+        ctx.drawLayer { l in
+            l.clip(to: Path(roundedRect: wheelRect.insetBy(dx: 3, dy: 5), cornerRadius: 6))
+            for i in 0..<6 {
+                let y = wheelRect.minY + 5 + (Double(i) + turn) / 6 * (wheelRect.height - 10)
+                l.fill(Path(CGRect(x: wheelRect.minX, y: y, width: wheelRect.width, height: 1.2)), with: .color(.white.opacity(0.25)))
+            }
+        }
+        ctx.drawLayer { l in
+            l.translateBy(x: wheelRect.minX - 8, y: wheelRect.midY)
+            l.rotate(by: .degrees(-90))
+            l.draw(etched("HISS", 6, opacity: 0.6), at: .zero, anchor: .center)
+        }
+    }
+
+    static func slideSwitch(_ ctx: inout GraphicsContext, _ r: CGRect, title: String, stops: [String], at pos: Int) {
+        ctx.draw(etched(title, 6, .bold, tracking: 1.2, opacity: 0.65), at: CGPoint(x: r.minX, y: r.minY - 8), anchor: .leading)
+        let slot = Path(roundedRect: r, cornerRadius: r.height / 2)
+        ctx.fill(slot, with: .color(Color(hex: 0x151413)))
+        ctx.stroke(slot, with: .color(.white.opacity(0.45)), lineWidth: 0.8)
+        let step = (r.width - 22) / CGFloat(stops.count - 1)
+        let knob = CGRect(x: r.minX + 1 + step * CGFloat(pos), y: r.minY - 2, width: 20, height: r.height + 4)
+        ctx.fill(Path(roundedRect: knob, cornerRadius: 3),
+                 with: .linearGradient(Gradient(colors: [Color(hex: 0xE4E1DC), Color(hex: 0x9C9893)]), startPoint: CGPoint(x: 0, y: knob.minY), endPoint: CGPoint(x: 0, y: knob.maxY)))
+        for i in 0..<3 {
+            let x = knob.midX - 4 + CGFloat(i) * 4
+            ctx.fill(Path(CGRect(x: x, y: knob.minY + 3, width: 1, height: knob.height - 6)), with: .color(.black.opacity(0.3)))
+        }
+        for (i, name) in stops.enumerated() {
+            ctx.draw(etched(name, 5.5, opacity: i == pos ? 0.8 : 0.5), at: CGPoint(x: r.minX + 11 + step * CGFloat(i), y: r.maxY + 9))
+        }
     }
 
     static func led(_ ctx: inout GraphicsContext, _ c: CGPoint, on: Bool, lit: Color) {
-        guard on else { return }   // unlit, the artwork's own lens shows
-        ctx.drawLayer { l in
-            l.addFilter(.blur(radius: 4))
-            l.fill(Path(ellipseIn: CGRect(x: c.x - 7, y: c.y - 7, width: 14, height: 14)), with: .color(lit.opacity(0.75)))
+        if on {
+            ctx.drawLayer { l in
+                l.addFilter(.blur(radius: 3.5))
+                l.fill(Path(ellipseIn: CGRect(x: c.x - 6, y: c.y - 6, width: 12, height: 12)), with: .color(lit.opacity(0.75)))
+            }
         }
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8)), with: .color(lit))
-        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 2.2, y: c.y - 3, width: 3, height: 2)), with: .color(.white.opacity(0.7)))
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 3.2, y: c.y - 3.2, width: 6.4, height: 6.4)), with: .color(on ? lit : Color(hex: 0x2A2625)))
+        ctx.stroke(Path(ellipseIn: CGRect(x: c.x - 3.7, y: c.y - 3.7, width: 7.4, height: 7.4)), with: .color(.white.opacity(0.5)), lineWidth: 0.7)
     }
 
     /// The dark well behind the glass, and the cassette in it.
@@ -324,20 +422,25 @@ enum PocketArt {
             c.scaleBy(x: cassetteScale, y: cassetteScale)
             drawCassette(&c, frame: f, art: art)
         }
-        // Soft shadow where the well meets the frame
         ctx.stroke(well, with: .color(.black.opacity(0.6)), lineWidth: 3)
     }
 
-    /// The smoked glass door: tint, its reflection and a thin edge.
-    static func drawGlass(_ ctx: inout GraphicsContext) {
+    /// The smoked glass door: tint, a reflection that moves as you tilt the phone, and a thin edge.
+    static func drawGlass(_ ctx: inout GraphicsContext, tilt: CGPoint) {
         let glass = Path(roundedRect: windowRect, cornerRadius: windowRadius)
-        ctx.fill(glass, with: .linearGradient(Gradient(colors: [Color(hex: 0x1C1A19, opacity: 0.22), Color(hex: 0x0B0A0A, opacity: 0.45)]),
+        ctx.fill(glass, with: .linearGradient(Gradient(colors: [Color(hex: 0x1C1A19, opacity: 0.2), Color(hex: 0x0B0A0A, opacity: 0.4)]),
                                               startPoint: CGPoint(x: 0, y: windowRect.minY), endPoint: CGPoint(x: 0, y: windowRect.maxY)))
-        ctx.fill(glass, with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.20), .init(color: .white.opacity(0.16), location: 0.26),
-                                                                .init(color: .white.opacity(0.04), location: 0.42), .init(color: .white.opacity(0), location: 0.47)]),
-                                              startPoint: CGPoint(x: windowRect.minX, y: windowRect.minY),
-                                              endPoint: CGPoint(x: windowRect.maxX, y: windowRect.maxY)))
-        ctx.stroke(Path(roundedRect: windowRect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: windowRadius - 0.5), with: .color(.white.opacity(0.18)), lineWidth: 1)
+        let shift = CGSize(width: tilt.x * 140, height: -tilt.y * 220)
+        ctx.drawLayer { l in
+            l.clip(to: glass)
+            l.translateBy(x: shift.width, y: shift.height)
+            l.fill(Path(windowRect.insetBy(dx: -300, dy: -300)),
+                   with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0.40), .init(color: .white.opacity(0.2), location: 0.46),
+                                                          .init(color: .white.opacity(0.04), location: 0.55), .init(color: .white.opacity(0), location: 0.6)]),
+                                         startPoint: CGPoint(x: windowRect.minX - 200, y: windowRect.minY - 200),
+                                         endPoint: CGPoint(x: windowRect.maxX + 200, y: windowRect.maxY + 200)))
+        }
+        ctx.stroke(Path(roundedRect: windowRect.insetBy(dx: 0.5, dy: 0.5), cornerRadius: windowRadius - 0.5), with: .color(.white.opacity(0.16)), lineWidth: 1)
     }
 
     static let shellPath: Path = {
