@@ -10,7 +10,7 @@ final class TapeSounds {
         didSet { if !enabled { setWinding(false) } }
     }
 
-    private let engine = AVAudioEngine()
+    private let engine: AVAudioEngine
     private let format: AVAudioFormat
     private var pool: [AVAudioPlayerNode] = []
     private var next = 0
@@ -22,6 +22,10 @@ final class TapeSounds {
     private static let rate = 44_100.0
 
     init() {
+        // As with the hiss: set the mixing category before the engine touches the audio hardware,
+        // or it sets up under the default solo category and interrupts the Music app.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        engine = AVAudioEngine()
         format = AVAudioFormat(standardFormatWithSampleRate: Self.rate, channels: 2)!
         for _ in 0..<4 {
             let node = AVAudioPlayerNode()
