@@ -10,12 +10,16 @@ final class HissEngine {
         var hpX: Float = 0, hpY: Float = 0
     }
 
-    private let engine = AVAudioEngine()
+    private let engine: AVAudioEngine
     private let state = State()
     private var keepAlive = false
     private var stopping = false
 
     init() {
+        // Set the mixing category before the engine touches the audio hardware. Otherwise the
+        // engine sets up under the default solo category and starting it pauses the Music app.
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        engine = AVAudioEngine()
         let format = engine.outputNode.inputFormat(forBus: 0)
         let st = state
         let source = AVAudioSourceNode { _, _, frameCount, bufferList -> OSStatus in
