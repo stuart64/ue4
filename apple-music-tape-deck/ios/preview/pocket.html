@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ferric Pocket preview</title>
-<meta name="claude:search" content="A design preview of Ferric Pocket, an original full-screen Walkman-style cassette player whose glass door is almost all tape for an iPhone music app: a tall gunmetal brushed-metal player with soft-touch keys on its top edge, a red REC key and a copper Play key, and a glass door showing an upright black ribbed cassette with a pinstriped label, a yellow 90 and turning sprocket hubs. Song details and controls sit below it.">
+<meta name="claude:search" content="A design preview of Ferric Pocket, an original Walkman-style cassette player for an iPhone music app: a blue anodised body with a glass window showing a black cassette lying sideways with turning hubs and the album art on its label, a brushed silver panel with a time counter, lights and tape and noise-reduction switches, a volume-style thumbwheel on the side, and five chunky piano keys along the bottom.">
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
@@ -20,7 +20,7 @@ svg{display:block;width:100%;height:100%}
 </head>
 <body>
 <div class="phone">
-<svg id="p" viewBox="0 0 360 780" role="img" aria-label="Ferric Pocket full-screen cassette player">
+<svg id="p" viewBox="0 0 360 780" role="img" aria-label="Ferric Pocket Walkman-style cassette player">
 <defs>
  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#77736f"/><stop offset=".45" stop-color="#58544f"/><stop offset="1" stop-color="#36332f"/></linearGradient>
  <linearGradient id="topface" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a958f"/><stop offset="1" stop-color="#6f6a65"/></linearGradient>
@@ -43,10 +43,10 @@ svg{display:block;width:100%;height:100%}
  <radialGradient id="art2"><stop offset="0" stop-color="#ff8a3d"/><stop offset="1" stop-color="#ff8a3d" stop-opacity="0"/></radialGradient>
  <linearGradient id="artShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient>
  <clipPath id="lab"><rect x="14" y="14" width="176" height="352" rx="5"/></clipPath>
- <clipPath id="well"><rect x="18" y="58" width="324" height="504" rx="16"/></clipPath>
+ <clipPath id="well"><rect x="42.4" y="121.5" width="266.6" height="184.9" rx="4"/></clipPath>
  <linearGradient id="glass2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c1a19" stop-opacity=".22"/><stop offset="1" stop-color="#0b0a0a" stop-opacity=".45"/></linearGradient>
  <linearGradient id="glare2" x1="0" y1="0" x2="1" y2="1"><stop offset=".20" stop-color="#fff" stop-opacity="0"/><stop offset=".26" stop-color="#fff" stop-opacity=".16"/><stop offset=".42" stop-color="#fff" stop-opacity=".04"/><stop offset=".47" stop-color="#fff" stop-opacity="0"/></linearGradient>
-<clipPath id="bodyClip"><rect x="0" y="0" width="360" height="780"/></clipPath>
+<clipPath id="bodyClip"><rect x="10.1" y="49.9" width="331.1" height="693" rx="9"/></clipPath><clipPath id="wheelClip"><rect x="341" y="120" width="14" height="70" rx="5"/></clipPath>
  <linearGradient id="band" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
  <radialGradient id="bloomG"><stop offset="0" stop-color="#fff" stop-opacity=".32"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
  <linearGradient id="sides" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".5" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".28"/></linearGradient>
@@ -54,41 +54,39 @@ svg{display:block;width:100%;height:100%}
  <linearGradient id="knob" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e1dc"/><stop offset="1" stop-color="#9c9893"/></linearGradient>
  <linearGradient id="glare3" gradientUnits="userSpaceOnUse" x1="-186" y1="-108" x2="546" y2="822"><stop offset=".40" stop-color="#fff" stop-opacity="0"/><stop offset=".46" stop-color="#fff" stop-opacity=".2"/><stop offset=".55" stop-color="#fff" stop-opacity=".04"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient>
 </defs>
-<g clip-path="url(#bodyClip)">
- <image href="art/pocket-plate.jpg" x="0" y="0" width="360" height="780" preserveAspectRatio="none"/>
- <rect id="band" x="0" y="230" width="360" height="320" fill="url(#band)"/>
- <circle id="bloom" cx="180" cy="390" r="260" fill="url(#bloomG)"/>
- <rect width="360" height="780" fill="url(#sides)"/>
+<image href="art/pocket-plate.jpg" x="0" y="0" width="360" height="780" preserveAspectRatio="none"/>
+<g clip-path="url(#bodyClip)" style="mix-blend-mode:screen">
+ <rect id="band" x="0" y="230" width="360" height="320" fill="url(#band)" opacity=".6"/>
+ <circle id="bloom" cx="180" cy="390" r="260" fill="url(#bloomG)" opacity=".6"/>
 </g>
-<rect x="14" y="54" width="332" height="512" rx="20" fill="url(#frameG)" stroke="#fff" stroke-opacity=".35"/>
-<text class="etch" x="22" y="586" font-size="11" font-weight="900" letter-spacing="4.5" opacity=".65" style="text-anchor:start">FERRIC</text>
-<text class="etch" x="22" y="598" font-size="6" font-weight="500" letter-spacing="1.4" opacity=".55" style="text-anchor:start">STEREO CASSETTE PLAYER</text>
-<rect x="264" y="576" width="74" height="22" rx="4" fill="#0d0c0c" stroke="#fff" stroke-opacity=".5"/>
-<text id="counter" x="301" y="592" font-size="13" font-weight="600" fill="#edeae4" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">1:12</text>
-<g class="hit" id="tapeSw"><text class="etch" x="22" y="688" font-size="6" font-weight="700" letter-spacing="1.2" opacity=".65" style="text-anchor:start">TAPE</text>
- <rect x="22" y="694" width="70" height="11" rx="5.5" fill="#151413" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
- <g id="tapeSwK"><rect x="23" y="692" width="20" height="15" rx="3" fill="url(#knob)"/><path d="M29 695v9M33 695v9M37 695v9" stroke="#000" stroke-opacity=".3"/></g>
- <text class="etch" id="tapeSw0" x="33" y="716" font-size="5.5" opacity=".5">NORM</text><text class="etch" id="tapeSw1" x="57" y="716" font-size="5.5" opacity=".5">CrO2</text><text class="etch" id="tapeSw2" x="81" y="716" font-size="5.5" opacity=".5">METAL</text></g>
-<g class="hit" id="nrSw"><text class="etch" x="112" y="688" font-size="6" font-weight="700" letter-spacing="1.2" opacity=".65" style="text-anchor:start">NR</text>
- <rect x="112" y="694" width="70" height="11" rx="5.5" fill="#151413" stroke="#fff" stroke-opacity=".45" stroke-width=".8"/>
- <g id="nrSwK"><rect x="113" y="692" width="20" height="15" rx="3" fill="url(#knob)"/><path d="M119 695v9M123 695v9M127 695v9" stroke="#000" stroke-opacity=".3"/></g>
- <text class="etch" id="nrSw0" x="123" y="716" font-size="5.5" opacity=".5">OFF</text><text class="etch" id="nrSw1" x="147" y="716" font-size="5.5" opacity=".5">NR</text><text class="etch" id="nrSw2" x="171" y="716" font-size="5.5" opacity=".5">NR+</text></g>
+<g clip-path="url(#bodyClip)"><rect width="360" height="780" fill="url(#sides)" opacity=".7"/></g>
+<text class="etch" x="48" y="446" font-size="17" font-weight="900" letter-spacing="6" opacity=".7" style="text-anchor:start">FERRIC</text>
+<text class="etch" x="49" y="460" font-size="6.5" font-weight="500" letter-spacing="1.6" opacity=".6" style="text-anchor:start">STEREO CASSETTE PLAYER</text>
+<rect x="49.5" y="376.9" width="59.2" height="23.6" rx="2.5" fill="#0d0c0c"/>
+<text id="counter" x="79.1" y="393.6" font-size="15" font-weight="600" fill="#edeae4" text-anchor="middle" font-family="ui-monospace,Menlo,monospace">1:12</text>
+<g class="hit" id="tapeSw"><text class="etch" x="48" y="526" font-size="6.5" font-weight="700" letter-spacing="1.2" opacity=".7" style="text-anchor:start">TAPE</text>
+ <rect x="48" y="532" width="78" height="12" rx="6" fill="#151413" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>
+ <g id="tapeSwK"><rect x="49" y="530" width="22" height="16" rx="3" fill="url(#knob)" stroke="#000" stroke-opacity=".25" stroke-width=".5"/><path d="M56 533v10M60 533v10M64 533v10" stroke="#000" stroke-opacity=".3"/></g>
+ <text class="etch" id="tapeSw0" x="60" y="556" font-size="6" opacity=".5">NORM</text><text class="etch" id="tapeSw1" x="87" y="556" font-size="6" opacity=".5">CrO2</text><text class="etch" id="tapeSw2" x="114" y="556" font-size="6" opacity=".5">METAL</text></g>
+<g class="hit" id="nrSw"><text class="etch" x="152" y="526" font-size="6.5" font-weight="700" letter-spacing="1.2" opacity=".7" style="text-anchor:start">NR</text>
+ <rect x="152" y="532" width="78" height="12" rx="6" fill="#151413" stroke="#fff" stroke-opacity=".6" stroke-width=".8"/>
+ <g id="nrSwK"><rect x="153" y="530" width="22" height="16" rx="3" fill="url(#knob)" stroke="#000" stroke-opacity=".25" stroke-width=".5"/><path d="M160 533v10M164 533v10M168 533v10" stroke="#000" stroke-opacity=".3"/></g>
+ <text class="etch" id="nrSw0" x="164" y="556" font-size="6" opacity=".5">OFF</text><text class="etch" id="nrSw1" x="191" y="556" font-size="6" opacity=".5">NR</text><text class="etch" id="nrSw2" x="218" y="556" font-size="6" opacity=".5">NR+</text></g>
 <g id="leds"></g>
-<text class="etch" x="216" y="714" font-size="6" opacity=".6">NR</text>
-<text class="etch" x="246" y="714" font-size="6" opacity=".6">PLAY</text>
+<text class="etch" x="276.4" y="404" font-size="6" font-weight="700" opacity=".6">NR</text>
+<text class="etch" x="299.6" y="404" font-size="6" font-weight="700" opacity=".6">PLAY</text>
 <g id="keys"></g>
-<image href="art/pocket-wheel.png" x="318" y="682" width="16" height="56"/>
-<text class="etch" x="310" y="710" font-size="6" opacity=".6" transform="rotate(-90 310 710)">HISS</text>
+<g clip-path="url(#wheelClip)" id="ribs"></g>
 <g id="wellG">
- <rect x="18" y="58" width="324" height="504" rx="16" fill="#0b0a0a"/>
- <g clip-path="url(#well)"><g id="cass" transform="translate(24,63) scale(1.3)">
+ <rect x="42.4" y="121.5" width="266.6" height="184.9" rx="4" fill="#0b0a0a"/>
+ <g clip-path="url(#well)"><g id="cass" transform="translate(175.7,214) rotate(90) scale(.68) translate(-120,-190)">
   <path id="shellPath" d="M8 0 H196 Q204 0 204 8 V40 L232 64 Q240 70 240 80 V318 Q240 328 232 332 L204 352 V372 Q204 380 196 380 H8 Q0 380 0 372 V8 Q0 0 8 0 Z" fill="url(#shell)"/>
   <path d="M8 0 H196 Q204 0 204 8 V40 L232 64 Q240 70 240 80 V318 Q240 328 232 332 L204 352 V372 Q204 380 196 380 H8 Q0 380 0 372 V8 Q0 0 8 0 Z" fill="url(#ribs)"/>
   <path d="M8 .5 H196 Q203.5 .5 203.5 8 V40 L231.7 64.3 Q239.5 70 239.5 80 V318 Q239.5 327.6 231.7 331.6 L203.5 351.8 V372 Q203.5 379.5 196 379.5 H8 Q.5 379.5 .5 372 V8 Q.5 .5 8 .5 Z" fill="none" stroke="#fff" stroke-opacity=".12"/>
   <!-- head holes -->
   <g fill="#050505"><circle cx="222" cy="92" r="7"/><circle cx="220" cy="128" r="6.5"/><circle cx="220" cy="268" r="6.5"/><circle cx="222" cy="304" r="7"/></g>
   <!-- label -->
-  <rect x="14" y="14" width="176" height="352" rx="5" fill="#141415"/><g clip-path="url(#lab)"><rect x="14" y="14" width="176" height="352" fill="url(#art1)"/><circle cx="60" cy="250" r="90" fill="url(#art2)"/><circle cx="160" cy="90" r="70" fill="#f2c230" opacity=".55"/><rect x="14" y="14" width="176" height="352" fill="url(#artShade)"/></g>
+  <rect x="14" y="14" width="176" height="352" rx="5" fill="#141415"/><g clip-path="url(#lab)"><g transform="rotate(-90 102 190)"><rect x="-74" y="102" width="352" height="176" fill="url(#art1)"/><circle cx="20" cy="230" r="110" fill="url(#art2)"/><circle cx="200" cy="140" r="80" fill="#f2c230" opacity=".55"/><rect x="-74" y="102" width="352" height="176" fill="url(#artShade)"/></g></g>
   <rect x="20" y="20" width="164" height="340" rx="4" fill="none" stroke="url(#silver)" stroke-width="1.3"/>
   <!-- inner frame around the reel column, with tabs top and bottom -->
   <rect x="52" y="44" width="96" height="292" rx="3" fill="none" stroke="url(#silver)" stroke-width="1.3"/>
@@ -119,37 +117,39 @@ svg{display:block;width:100%;height:100%}
   </g>
   <!-- handwritten song title in white paint pen, down the left column -->
   <text id="hand" transform="translate(40,322) rotate(-90)" font-size="17" fill="#f4f2ee" opacity=".92" font-family="'Bradley Hand','Noteworthy','Marker Felt',cursive">Night drive</text>
-  <g transform="translate(43,50) rotate(-4)" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.6))">
+  <g transform="translate(43,50) rotate(-94)" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.6))">
    <rect x="-22" y="-22" width="44" height="44" rx="1.5" fill="#f4f2ee"/>
    <svg x="-20" y="-20" width="40" height="40" viewBox="0 0 176 176"><rect width="176" height="176" fill="url(#art1)"/><circle cx="46" cy="130" r="90" fill="url(#art2)"/><circle cx="146" cy="40" r="60" fill="#f2c230" opacity=".7"/></svg>
   </g>
  </g></g>
- <rect x="18" y="58" width="324" height="504" rx="16" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="3"/>
+ <rect x="42.4" y="121.5" width="266.6" height="184.9" rx="4" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="3"/>
 </g>
 <g id="glassDoor" class="hit">
- <rect x="18" y="58" width="324" height="504" rx="16" fill="url(#glass2)"/>
+ <rect x="42.4" y="121.5" width="266.6" height="184.9" rx="4" fill="url(#glass2)"/>
  <g clip-path="url(#well)"><rect id="glare" x="-300" y="-200" width="960" height="1120" fill="url(#glare3)"/></g>
- <rect x="18.5" y="58.5" width="323" height="503" rx="15.5" fill="none" stroke="#fff" stroke-opacity=".16"/>
+ <rect x="42.9" y="122" width="265.6" height="183.9" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".22"/>
 </g>
 </svg>
 </div>
-<p class="note" style="position:fixed;top:8px;left:0;right:0;text-align:center;font-size:12px;color:#2b2927;margin:0;padding:0 30px">Tilt to move the light; jolt the phone (or double-click) to wobble the tape.</p>
+<p class="note" style="position:fixed;bottom:6px;left:0;right:0;text-align:center;font-size:11px;color:#55504b;margin:0;padding:0 30px">Tilt to move the light; jolt the phone (or double-click) to wobble the tape.</p>
 <script>
 {
 const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
 const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
 const ids=[['rec','M-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0z','#c8322a'],['stop','M-4 -4h8v8h-8z','#2f2c2a'],['rew','M0 0l7 -5v10z M-8 0l7 -5v10z','#2f2c2a'],['ff','M0 0l-7 -5v10z M8 0l-7 -5v10z','#2f2c2a'],['play','M-4 -6l10 6l-10 6z','#4e220e']];
-const BW=36.8,BH=56.4,BY=612;
-const keys=ids.map((k,i)=>({id:k[0],sym:k[1],ink:k[2],x:59.5+i*50.8}));
+const KX=[[31.5,52.5],[87.4,51],[142.5,50.2],[196.9,51],[251.2,67.9]],BY=647.2,BH=84.8;
+const keys=ids.map((k,i)=>({id:k[0],sym:k[1],ink:k[2],x:KX[i][0],w:KX[i][1]}));
 let tap=null;
+const INK={rec:'#e0443a',play:'#f0a060'};
 keys.forEach(k=>{
  const g=el('g',{class:'hit',id:'k_'+k.id},$('keys'));
- el('image',{href:'art/pocket-button-'+k.id+'.png',x:k.x-BW*10/130,y:BY-BH*10/199,width:BW*150/130,height:BH*219/199,preserveAspectRatio:'none'},g);
+ el('rect',{x:k.x,y:BY,width:k.w,height:BH,fill:'#000',opacity:0});
  const sh=el('g',{id:'sh_'+k.id,opacity:0},g);
- el('rect',{x:k.x+2.5,y:BY+2.5,width:BW-5,height:BH-5,rx:5,fill:'#000',opacity:.22},sh);
- el('rect',{x:k.x+2.5,y:BY+2.5,width:BW-5,height:5,rx:3,fill:'#000',opacity:.3},sh);
- el('path',{id:'sym_'+k.id,d:k.sym,transform:`translate(${k.x+BW/2},${BY+BH/2})`,fill:k.ink,opacity:k.id==='rec'?.95:.75},g);
+ el('rect',{x:k.x+2,y:BY+2,width:k.w-4,height:BH-4,rx:5,fill:'#000',opacity:.3},sh);
+ el('rect',{x:k.x+2,y:BY+2,width:k.w-4,height:8,rx:4,fill:'#000',opacity:.35},sh);
+ el('path',{id:'sym_'+k.id,d:k.sym,transform:`translate(${k.x+k.w/2},${BY+BH*.48})`,fill:INK[k.id]||'#d9d5cf',opacity:.9},g);
 });
+for(let i=0;i<7;i++)el('rect',{id:'rib'+i,x:341,y:0,width:14,height:1.4,fill:'#fff',opacity:.28},$('ribs'));
 for(let i=0;i<9;i++){const y=150+i*10;el('path',{d:`M90 ${y} h${i%2?6:10}`},$('ticks'))}
 function hub(g){
  el('circle',{r:15,fill:'none',stroke:'#e9e6df','stroke-width':4},g);
@@ -157,11 +157,11 @@ function hub(g){
  el('circle',{r:8,fill:'#2a2826'},t);return t;
 }
 const hA=hub($('hubA')),hB=hub($('hubB'));
-const led=(x,c)=>{el('circle',{cx:x,cy:699,r:3.7,fill:'none',stroke:'#fff','stroke-opacity':.5,'stroke-width':.7},$('leds'));const off=el('circle',{cx:x,cy:699,r:3.2,fill:'#2a2625'},$('leds'));const g=el('g',{opacity:0},$('leds'));el('circle',{cx:x,cy:699,r:6,fill:c,opacity:.6,style:'filter:blur(3px)'},g);el('circle',{cx:x,cy:699,r:3.2,fill:c},g);return g};
-const nr=led(216,'#6be38a'),pl=led(246,'#ff7a3d');
+const led=(x,c)=>{const g=el('g',{opacity:0},$('leds'));el('circle',{cx:x,cy:388.9,r:7,fill:c,opacity:.6,style:'filter:blur(3px)'},g);el('circle',{cx:x,cy:388.9,r:3.4,fill:c},g);return g};
+const nr=led(276.4,'#6be38a'),pl=led(299.6,'#ff7a3d');
 let tape=0,nrPos=1;
-const setSw=(id,x,p)=>{$(id+'K').setAttribute('transform',`translate(${24*p},0)`);for(let i=0;i<3;i++)$(id+i).setAttribute('opacity',i===p?.8:.5)};
-const upd=()=>{setSw('tapeSw',22,tape);setSw('nrSw',112,nrPos);nr.setAttribute('opacity',nrPos?1:0)};upd();
+const setSw=(id,x,p)=>{$(id+'K').setAttribute('transform',`translate(${27*p},0)`);for(let i=0;i<3;i++)$(id+i).setAttribute('opacity',i===p?.8:.5)};
+const upd=()=>{setSw('tapeSw',48,tape);setSw('nrSw',152,nrPos);nr.setAttribute('opacity',nrPos?1:0)};upd();
 $('tapeSw').addEventListener('click',()=>{tape=(tape+1)%3;upd()});$('nrSw').addEventListener('click',()=>{nrPos=(nrPos+1)%3;upd()});
 let tilt={x:0,y:0},want={x:0,y:0};
 addEventListener('pointermove',e=>{want={x:(e.clientX/innerWidth-.5)*2,y:-(e.clientY/innerHeight-.5)*2}});
@@ -176,14 +176,15 @@ function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now;
  tilt.x+=(want.x-tilt.x)*.2;tilt.y+=(want.y-tilt.y)*.2;
  const bandY=390-tilt.y*470;$('band').setAttribute('y',bandY-160);$('bloom').setAttribute('cx',180+tilt.x*320);$('bloom').setAttribute('cy',bandY);
- $('glare').setAttribute('transform',`translate(${tilt.x*230},${-tilt.y*380})`);
+ $('glare').setAttribute('transform',`translate(${tilt.x*230},${-tilt.y*300})`);
  const target=seek?seek*9:(playing?1:0);speed+=(target-speed)*Math.min(1,dt*6);if(jolt>0){jolt=Math.max(0,jolt-dt);speed+=Math.sin(jolt*40)*jolt*.9}
  t=Math.max(0,Math.min(dur,t+speed*dt));
- const p=t/dur,rmin=30,rmax=86,A=rmax*rmax-rmin*rmin,ra=Math.sqrt(rmin*rmin+A*(1-p)),rb=Math.sqrt(rmin*rmin+A*p);
+ const p=t/dur,rmin=30,rmax=86,A=rmax*rmax-rmin*rmin,ra=Math.sqrt(rmin*rmin+A*p),rb=Math.sqrt(rmin*rmin+A*(1-p));
  $('packA').setAttribute('r',ra);$('packB').setAttribute('r',rb);
  aA-=60*speed*dt/ra*57.3;aB-=60*speed*dt/rb*57.3;
  hA.setAttribute('transform',`rotate(${aA})`);hB.setAttribute('transform',`rotate(${aB})`);
- keys.forEach(k=>{const down=(k.id==='play'&&playing)||(k.id==='ff'&&seek>0)||(k.id==='rew'&&seek<0);$('sh_'+k.id).setAttribute('opacity',(down||tap===k.id)?1:0);$('sym_'+k.id).setAttribute('transform',`translate(${k.x+BW/2},${BY+BH/2+((down||tap===k.id)?1.5:0)})`)});
+ keys.forEach(k=>{const down=(k.id==='play'&&playing)||(k.id==='ff'&&seek>0)||(k.id==='rew'&&seek<0);$('sh_'+k.id).setAttribute('opacity',(down||tap===k.id)?1:0);$('sym_'+k.id).setAttribute('transform',`translate(${k.x+k.w/2},${BY+BH*.48+((down||tap===k.id)?2:0)})`)});
+ for(let i=0;i<7;i++){const y=120+((i+(aB/40)%1+1)%1)/7*70;$('rib'+i).setAttribute('y',y)}
  pl.setAttribute('opacity',(playing||seek)?1:0);
  $('counter').textContent=fmt(t);
  requestAnimationFrame(frame);
