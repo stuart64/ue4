@@ -29,6 +29,11 @@ final class MusicController: ObservableObject {
     @Published var spool: Bool = UserDefaults.standard.object(forKey: "spool") as? Bool ?? true {
         didSet { UserDefaults.standard.set(spool, forKey: "spool") }
     }
+    /// Also bend the music's pitch while spooling. Off by default: each speed change makes the Music app
+    /// re-time its audio, which can stutter.
+    @Published var bendPitch: Bool = UserDefaults.standard.bool(forKey: "bendPitch") {
+        didSet { UserDefaults.standard.set(bendPitch, forKey: "bendPitch") }
+    }
     private var rampTask: Task<Void, Never>?
 
     // MARK: Voice breaks
@@ -196,18 +201,20 @@ final class MusicController: ObservableObject {
         guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
         if isSeeking { player.endSeeking() }
         rampTask?.cancel()
+        // Start in one clean step. The reels and motor sound still spool up on screen.
+        guard spool && bendPitch else {
+            player.play()
+            if player.currentPlaybackRate > 0 && player.currentPlaybackRate != 1 { player.currentPlaybackRate = 1 }
+            return
+        }
+        // Pitch bend: three gentle steps rather than many small ones, to keep stutter down.
         player.play()
-        guard spool else { player.currentPlaybackRate = 1; return }
-        // Spool up: start slow and ease up to normal speed over about half a second.
         rampTask = Task { [player] in
-            let steps = 10
-            for i in 0...steps {
+            for rate: Float in [0.8, 0.92, 1] {
                 if Task.isCancelled { return }
-                let p = Float(i) / Float(steps)
-                player.currentPlaybackRate = 0.5 + 0.5 * (1 - (1 - p) * (1 - p))
-                try? await Task.sleep(nanoseconds: 45_000_000)
+                player.currentPlaybackRate = rate
+                try? await Task.sleep(nanoseconds: 150_000_000)
             }
-            player.currentPlaybackRate = 1
         }
     }
 
@@ -215,15 +222,13 @@ final class MusicController: ObservableObject {
         if breakNow != nil { breakEnded(resume: false); player.pause(); return }
         if isSeeking { player.endSeeking() }
         rampTask?.cancel()
-        guard spool, player.playbackState == .playing else { player.pause(); return }
-        // Slow down: the motor coasts to a stop before the music pauses.
+        guard spool && bendPitch, player.playbackState == .playing else { player.pause(); return }
+        // Pitch bend: the motor drags the music down in three steps before it pauses.
         rampTask = Task { [player] in
-            let steps = 10
-            for i in 0...steps {
+            for rate: Float in [0.85, 0.65, 0.5] {
                 if Task.isCancelled { return }
-                let p = Float(i) / Float(steps)
-                player.currentPlaybackRate = max(0.25, 1 - 0.75 * p * p)
-                try? await Task.sleep(nanoseconds: 45_000_000)
+                player.currentPlaybackRate = rate
+                try? await Task.sleep(nanoseconds: 120_000_000)
             }
             if !Task.isCancelled { player.pause() }
         }

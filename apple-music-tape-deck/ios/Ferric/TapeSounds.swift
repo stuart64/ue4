@@ -33,6 +33,8 @@ final class TapeSounds {
         engine.connect(windNode, to: engine.mainMixerNode, format: format)
         for cue in Cue.allCases { buffers[cue] = Self.make(cue, format: format) }
         windBuffer = Self.makeWind(format: format)
+        // Start now rather than on the first key press, so starting the engine never coincides with the music starting.
+        _ = ensureRunning()
     }
 
     func play(_ cue: Cue, after delay: TimeInterval = 0) {

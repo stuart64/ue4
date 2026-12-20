@@ -14,10 +14,10 @@ final class MotionLight: ObservableObject {
         manager.deviceMotionUpdateInterval = 1.0 / 30
         manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
             guard let self, let g = motion?.gravity else { return }
-            let target = CGPoint(x: max(-1, min(1, g.x * 1.6)),
-                                 y: max(-1, min(1, (g.z + 0.64) * 1.8)))
+            let target = CGPoint(x: max(-1.2, min(1.2, g.x * 3)),
+                                 y: max(-1.2, min(1.2, (g.z + 0.64) * 3.2)))
             // Ease towards the target so the highlight glides rather than jitters.
-            let k = 0.18
+            let k = 0.3
             let next = CGPoint(x: self.tilt.x + (target.x - self.tilt.x) * k,
                                y: self.tilt.y + (target.y - self.tilt.y) * k)
             if abs(next.x - self.tilt.x) > 0.002 || abs(next.y - self.tilt.y) > 0.002 { self.tilt = next }

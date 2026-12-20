@@ -142,7 +142,10 @@ final class DeckAnimator: NSObject, ObservableObject {
         f.vuL += (min(3.5, levelL) - f.vuL) * min(1, dt * (levelL > f.vuL ? 9 : 4))
         f.vuR += (min(3.5, levelR) - f.vuR) * min(1, dt * (levelR > f.vuR ? 9 : 4))
 
-        hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched, keepAlive: music?.needsBackground ?? false)
+        // Keep the hiss engine running while the app is open (silently when not needed), so it never starts
+        // at the same moment as the music: starting an audio engine can make other audio hiccup.
+        let open = UIApplication.shared.applicationState == .active
+        hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched, keepAlive: open || (music?.needsBackground ?? false))
 
         // Motor sounds follow the real player state, whichever way it changed.
         if primed {

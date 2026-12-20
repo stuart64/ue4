@@ -80,6 +80,9 @@ struct PocketSettings: View {
                         Slider(value: $deck.hissLevel, in: 0...1)
                     }
                     Toggle("Spool up and slow down", isOn: $music.spool)
+                    if music.spool {
+                        Toggle("Bend the pitch too (can stutter)", isOn: $music.bendPitch)
+                    }
                     Toggle("Key sounds", isOn: $deck.keySounds)
                 }
 
@@ -318,12 +321,12 @@ enum PocketArt {
             if let plate { l.draw(Image(uiImage: plate), in: CGRect(x: 0, y: 0, width: 360, height: 780)) }
             // Moving light. Brushed metal throws a streak across its grain, so the highlight is a wide
             // horizontal band that slides up and down as you tilt, plus a soft bloom that follows left and right.
-            let bandY = 390 - tilt.y * 330
+            let bandY = 390 - tilt.y * 470
             l.fill(Path(CGRect(x: 0, y: bandY - 160, width: 360, height: 320)),
                    with: .linearGradient(Gradient(stops: [.init(color: .white.opacity(0), location: 0), .init(color: .white.opacity(0.38), location: 0.5),
                                                           .init(color: .white.opacity(0), location: 1)]),
                                          startPoint: CGPoint(x: 0, y: bandY - 160), endPoint: CGPoint(x: 0, y: bandY + 160)))
-            let bloom = CGPoint(x: 180 + tilt.x * 220, y: bandY)
+            let bloom = CGPoint(x: 180 + tilt.x * 320, y: bandY)
             l.fill(Path(CGRect(x: 0, y: 0, width: 360, height: 780)),
                    with: .radialGradient(Gradient(colors: [.white.opacity(0.32), .white.opacity(0)]), center: bloom, startRadius: 0, endRadius: 260))
             // Darker away from the light
@@ -331,7 +334,7 @@ enum PocketArt {
                    with: .linearGradient(Gradient(colors: [.black.opacity(0.22), .clear, .black.opacity(0.28)]),
                                          startPoint: CGPoint(x: 0, y: 0), endPoint: CGPoint(x: 360, y: 0)))
             // Top edge: a bright chamfer and its shadow
-            l.fill(Path(CGRect(x: 0, y: bodyTop, width: 360, height: 3)), with: .color(.white.opacity(0.45 + tilt.y * 0.2)))
+            l.fill(Path(CGRect(x: 0, y: bodyTop, width: 360, height: 3)), with: .color(.white.opacity(0.45 + tilt.y * 0.35)))
             l.fill(Path(CGRect(x: 0, y: bodyTop + 3, width: 360, height: 1.5)), with: .color(.black.opacity(0.25)))
         }
         ctx.stroke(body, with: .color(.white.opacity(0.25)), lineWidth: 1)
@@ -430,7 +433,7 @@ enum PocketArt {
         let glass = Path(roundedRect: windowRect, cornerRadius: windowRadius)
         ctx.fill(glass, with: .linearGradient(Gradient(colors: [Color(hex: 0x1C1A19, opacity: 0.2), Color(hex: 0x0B0A0A, opacity: 0.4)]),
                                               startPoint: CGPoint(x: 0, y: windowRect.minY), endPoint: CGPoint(x: 0, y: windowRect.maxY)))
-        let shift = CGSize(width: tilt.x * 140, height: -tilt.y * 220)
+        let shift = CGSize(width: tilt.x * 230, height: -tilt.y * 380)
         ctx.drawLayer { l in
             l.clip(to: glass)
             l.translateBy(x: shift.width, y: shift.height)
@@ -550,6 +553,19 @@ enum PocketArt {
             l.draw(Text("FERRIC").font(.system(size: 27, weight: .black)).tracking(1.5).foregroundColor(labelWhite), at: CGPoint(x: 0, y: -9.5), anchor: .leading)
             l.draw(Text("HIGH OUTPUT").font(.system(size: 9, weight: .semibold)).tracking(1.6).foregroundColor(labelWhite.opacity(0.8)),
                    at: CGPoint(x: 132, y: -4.2), anchor: .leading)
+        }
+        // The real cover as a small square sticker, sharp and undimmed, at the top of the left column.
+        if let art {
+            ctx.drawLayer { l in
+                l.translateBy(x: 43, y: 50)
+                l.rotate(by: .degrees(-4))
+                let sticker = CGRect(x: -22, y: -22, width: 44, height: 44)
+                l.drawLayer { sh in
+                    sh.addFilter(.shadow(color: .black.opacity(0.6), radius: 2, x: 0, y: 1))
+                    sh.fill(Path(roundedRect: sticker, cornerRadius: 1.5), with: .color(Color(hex: 0xF4F2EE)))
+                }
+                l.draw(Image(uiImage: art), in: sticker.insetBy(dx: 2, dy: 2))
+            }
         }
         // The song title, handwritten in white paint pen down the left column
         rotated(&ctx, at: CGPoint(x: 40, y: 322)) { l in

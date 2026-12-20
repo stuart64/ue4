@@ -122,6 +122,10 @@ svg{display:block;width:100%;height:100%}
   </g>
   <!-- handwritten song title in white paint pen, down the left column -->
   <text id="hand" transform="translate(40,322) rotate(-90)" font-size="17" fill="#f4f2ee" opacity=".92" font-family="'Bradley Hand','Noteworthy','Marker Felt',cursive">Night drive</text>
+  <g transform="translate(43,50) rotate(-4)" style="filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.6))">
+   <rect x="-22" y="-22" width="44" height="44" rx="1.5" fill="#f4f2ee"/>
+   <svg x="-20" y="-20" width="40" height="40" viewBox="0 0 176 176"><rect width="176" height="176" fill="url(#art1)"/><circle cx="46" cy="130" r="90" fill="url(#art2)"/><circle cx="146" cy="40" r="60" fill="#f2c230" opacity=".7"/></svg>
+  </g>
  </g></g>
  <rect x="14" y="92" width="332" height="530" rx="16" fill="none" stroke="#000" stroke-opacity=".6" stroke-width="3"/>
 </g>
@@ -164,7 +168,7 @@ const upd=()=>{setSw('tapeSw',22,tape);setSw('nrSw',112,nrPos);nr.setAttribute('
 $('tapeSw').addEventListener('click',()=>{tape=(tape+1)%3;upd()});$('nrSw').addEventListener('click',()=>{nrPos=(nrPos+1)%3;upd()});
 let tilt={x:0,y:0},want={x:0,y:0};
 addEventListener('pointermove',e=>{want={x:(e.clientX/innerWidth-.5)*2,y:-(e.clientY/innerHeight-.5)*2}});
-addEventListener('deviceorientation',e=>{if(e.gamma==null)return;want={x:Math.max(-1,Math.min(1,e.gamma/35)),y:Math.max(-1,Math.min(1,(40-e.beta)/30))}});
+addEventListener('deviceorientation',e=>{if(e.gamma==null)return;want={x:Math.max(-1.2,Math.min(1.2,e.gamma/20)),y:Math.max(-1.2,Math.min(1.2,(40-e.beta)/18))}});
 let playing=true,seek=0,t=72,dur=228,aA=0,aB=0,speed=0,last=performance.now();
 const press=id=>{if(id==='rec')return;if(id==='play'){playing=true;seek=0}else if(id==='stop'){playing=false;seek=0}else{const d=id==='ff'?1:-1;seek=seek===d?0:d;playing=false}};
 keys.forEach(k=>$('k_'+k.id).addEventListener('click',()=>press(k.id)));
@@ -172,9 +176,9 @@ $('glassDoor').addEventListener('click',()=>{const d=$('glassDoor');d.classList.
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 function frame(now){
  const dt=Math.min(.1,(now-last)/1000);last=now;
- tilt.x+=(want.x-tilt.x)*.12;tilt.y+=(want.y-tilt.y)*.12;
- const bandY=390-tilt.y*330;$('band').setAttribute('y',bandY-160);$('bloom').setAttribute('cx',180+tilt.x*220);$('bloom').setAttribute('cy',bandY);
- $('glare').setAttribute('transform',`translate(${tilt.x*140},${-tilt.y*220})`);
+ tilt.x+=(want.x-tilt.x)*.2;tilt.y+=(want.y-tilt.y)*.2;
+ const bandY=390-tilt.y*470;$('band').setAttribute('y',bandY-160);$('bloom').setAttribute('cx',180+tilt.x*320);$('bloom').setAttribute('cy',bandY);
+ $('glare').setAttribute('transform',`translate(${tilt.x*230},${-tilt.y*380})`);
  const target=seek?seek*9:(playing?1:0);speed+=(target-speed)*Math.min(1,dt*6);
  t=Math.max(0,Math.min(dur,t+speed*dt));
  const p=t/dur,rmin=30,rmax=86,A=rmax*rmax-rmin*rmin,ra=Math.sqrt(rmin*rmin+A*(1-p)),rb=Math.sqrt(rmin*rmin+A*p);
