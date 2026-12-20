@@ -1,5 +1,6 @@
 import Foundation
 import MediaPlayer
+import AVFoundation
 
 /// One playlist from the user's library, ready to show on the tape shelf.
 struct TapePlaylist: Identifiable {
@@ -29,6 +30,101 @@ final class MusicController: ObservableObject {
         didSet { UserDefaults.standard.set(spool, forKey: "spool") }
     }
     private var rampTask: Task<Void, Never>?
+
+    // MARK: Voice breaks
+
+    let breaks = VoiceBreakStore()
+    /// The playlist Ferric loaded, so breaks can be matched to its songs.
+    @Published private(set) var currentTape: TapePlaylist?
+    /// The voice break playing right now, if any.
+    @Published private(set) var breakNow: VoiceRecording?
+    private var breakPlayer: AVAudioPlayer?
+    private var breakDelegate: BreakDelegate?
+    private var afterBreak: (() -> Void)?
+    private var handledSong: MPMediaEntityPersistentID?
+    private var monitor: Timer?
+    private var observer: NSObjectProtocol?
+
+    var breakTime: TimeInterval { breakPlayer?.currentTime ?? 0 }
+    var breakDuration: TimeInterval { breakPlayer?.duration ?? 0 }
+    /// Ferric must keep running in the background to catch song changes when the loaded tape has breaks.
+    var needsBackground: Bool { currentTape.map { breaks.hasBreaks(in: $0.id) } ?? false }
+
+    init() {
+        player.beginGeneratingPlaybackNotifications()
+        observer = NotificationCenter.default.addObserver(forName: .MPMusicPlayerControllerNowPlayingItemDidChange,
+                                                          object: player, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.nowPlayingChanged() }
+        }
+        monitor = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.watchForSongEnd() }
+        }
+    }
+
+    /// Just before a song ends, pause and play the break that belongs before the next song.
+    private func watchForSongEnd() {
+        guard breakNow == nil, let tape = currentTape, player.playbackState == .playing,
+              player.shuffleMode == .off, let item = player.nowPlayingItem else { return }
+        let remaining = item.playbackDuration - player.currentPlaybackTime
+        guard remaining > 0, remaining < 0.45 else { return }
+        let items = tape.playlist.items
+        let index = player.indexOfNowPlayingItem
+        guard index != NSNotFound, index + 1 < items.count else { return }
+        let next = items[index + 1]
+        guard next.persistentID != handledSong,
+              let clip = breaks.breakBefore(song: next.persistentID, in: tape.id) else { return }
+        handledSong = next.persistentID
+        player.pause()
+        playBreak(clip) { [weak self] in
+            self?.player.skipToNextItem()
+            self?.player.play()
+        }
+    }
+
+    /// Fallback (shuffle, skips): a song with a break just started, so rewind it and play the break first.
+    private func nowPlayingChanged() {
+        guard breakNow == nil, let tape = currentTape, let item = player.nowPlayingItem else { return }
+        if item.persistentID == handledSong { return }
+        guard let clip = breaks.breakBefore(song: item.persistentID, in: tape.id) else {
+            handledSong = nil
+            return
+        }
+        guard player.playbackState == .playing else { return }
+        handledSong = item.persistentID
+        player.pause()
+        player.skipToBeginning()
+        playBreak(clip) { [weak self] in self?.player.play() }
+    }
+
+    private func playBreak(_ clip: VoiceRecording, then: @escaping () -> Void) {
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+            let p = try AVAudioPlayer(contentsOf: breaks.url(for: clip))
+            let d = BreakDelegate { [weak self] in Task { @MainActor in self?.breakEnded(resume: true) } }
+            p.delegate = d
+            breakDelegate = d
+            breakPlayer = p
+            afterBreak = then
+            breakNow = clip
+            p.play()
+        } catch {
+            then()
+        }
+    }
+
+    private func breakEnded(resume: Bool) {
+        breakPlayer?.stop()
+        breakPlayer = nil
+        breakDelegate = nil
+        breakNow = nil
+        let next = afterBreak
+        afterBreak = nil
+        if resume { next?() }
+    }
+
+    /// Skip the rest of the voice break and carry on with the music.
+    func skipBreak() { breakEnded(resume: true) }
 
     func requestAccess() async {
         authStatus = await withCheckedContinuation { cont in
@@ -60,16 +156,35 @@ final class MusicController: ObservableObject {
     }
 
     func play(_ tape: TapePlaylist) {
+        if breakNow != nil { breakEnded(resume: false) }
+        currentTape = tape
+        handledSong = nil
         player.setQueue(with: tape.playlist)
         player.prepareToPlay { [weak self] error in
             Task { @MainActor in
+                guard let self else { return }
                 if let error {
-                    self?.message = "Couldn't load that playlist: \(error.localizedDescription)"
+                    self.message = "Couldn't load that playlist: \(error.localizedDescription)"
+                    return
+                }
+                // A break placed before the first song plays as an intro.
+                if self.player.shuffleMode == .off, let first = tape.playlist.items.first,
+                   let intro = self.breaks.breakBefore(song: first.persistentID, in: tape.id) {
+                    self.handledSong = first.persistentID
+                    self.playBreak(intro) { [weak self] in self?.player.play() }
                 } else {
-                    self?.player.play()
+                    self.player.play()
                 }
             }
         }
+    }
+
+    /// The song after the one playing now (or the first song), for placing a new break.
+    var nextSongID: MPMediaEntityPersistentID? {
+        guard let items = currentTape?.playlist.items, !items.isEmpty else { return nil }
+        let i = player.indexOfNowPlayingItem
+        if i != NSNotFound, i + 1 < items.count, player.nowPlayingItem != nil { return items[i + 1].persistentID }
+        return items[0].persistentID
     }
 
     // MARK: Transport keys
@@ -77,6 +192,7 @@ final class MusicController: ObservableObject {
     var hasTape: Bool { player.nowPlayingItem != nil }
 
     func play() async {
+        if breakNow != nil { return }
         guard hasTape else { message = "Load a tape first: press Stop/Eject or tap the door."; return }
         if isSeeking { player.endSeeking() }
         rampTask?.cancel()
@@ -96,6 +212,7 @@ final class MusicController: ObservableObject {
     }
 
     func stop() {
+        if breakNow != nil { breakEnded(resume: false); player.pause(); return }
         if isSeeking { player.endSeeking() }
         rampTask?.cancel()
         guard spool, player.playbackState == .playing else { player.pause(); return }
@@ -123,7 +240,10 @@ final class MusicController: ObservableObject {
         forward ? player.beginSeekingForward() : player.beginSeekingBackward()
     }
 
-    func next() async { player.skipToNextItem() }
+    func next() async {
+        if breakNow != nil { skipBreak(); return }
+        player.skipToNextItem()
+    }
 
     func previous() async {
         if player.currentPlaybackTime > 3 { player.skipToBeginning() } else { player.skipToPreviousItem() }

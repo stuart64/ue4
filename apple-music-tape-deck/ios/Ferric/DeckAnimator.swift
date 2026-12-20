@@ -43,6 +43,8 @@ final class DeckAnimator: NSObject, ObservableObject {
         didSet { UserDefaults.standard.set(keySounds, forKey: "keySounds"); sounds.enabled = keySounds }
     }
     let sounds = TapeSounds()
+    /// Set by the app so the deck can show voice breaks.
+    weak var music: MusicController?
     private var hissScale: Double {
         [1.0, 0.6, 0.35][min(2, max(0, tapeType))] * [1.0, 0.4, 0.18][min(2, max(0, noiseReduction))]
     }
@@ -99,6 +101,15 @@ final class DeckAnimator: NSObject, ObservableObject {
         }
         let t = player.currentPlaybackTime
         f.time = item == nil || !t.isFinite ? 0 : t
+        // A voice break is playing: keep the reels turning and show it on the label.
+        if let clip = music?.breakNow, let music {
+            f.isPlaying = true
+            f.seek = 0
+            f.title = "Voice break"
+            f.artist = clip.name
+            f.time = music.breakTime
+            f.duration = music.breakDuration
+        }
         f.progress = f.duration > 0 ? min(1, max(0, f.time / f.duration)) : 0
 
         // Tape packs: the area of tape is conserved as it moves from left to right.
@@ -109,7 +120,7 @@ final class DeckAnimator: NSObject, ObservableObject {
         // Capstan speed eases in and out, so the reels spin up and coast down.
         // While playing, follow the real playback rate so the reels spool up and slow down with the music.
         let rate = Double(player.currentPlaybackRate)
-        let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? (rate > 0 ? min(1.2, rate) : 1) : 0)
+        let target = f.seek != 0 ? Double(f.seek) * 9 : (f.isPlaying ? (rate > 0 && music?.breakNow == nil ? min(1.2, rate) : 1) : 0)
         speed += (target - speed) * min(1, dt * 6)
         let travel = 60 * speed * dt
         f.reelAngleL -= travel / f.packL * 57.2958
@@ -131,7 +142,7 @@ final class DeckAnimator: NSObject, ObservableObject {
         f.vuL += (min(3.5, levelL) - f.vuL) * min(1, dt * (levelL > f.vuL ? 9 : 4))
         f.vuR += (min(3.5, levelR) - f.vuR) * min(1, dt * (levelR > f.vuR ? 9 : 4))
 
-        hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched)
+        hiss.update(level: hissLevel * hissScale, active: f.isPlaying || noiseLatched, keepAlive: music?.needsBackground ?? false)
 
         // Motor sounds follow the real player state, whichever way it changed.
         if primed {

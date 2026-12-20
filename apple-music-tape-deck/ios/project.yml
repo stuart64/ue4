@@ -21,6 +21,7 @@ targets:
         CFBundleShortVersionString: "1.0"
         CFBundleVersion: "1"
         NSAppleMusicUsageDescription: Ferric plays your Apple Music through its tape deck.
+        NSMicrophoneUsageDescription: Ferric records your voice breaks to play between songs.
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]

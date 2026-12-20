@@ -116,12 +116,12 @@ button:focus-visible{outline:2px solid #c8794a;outline-offset:2px}
 {
 const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
 const el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
-const keys=[{id:'stop',x:150,w:44,sym:'M-4 -4h8v8h-8z',cap:'STOP'},{id:'rew',x:198,w:36,sym:'M0 0l7 -5v10z M-8 0l7 -5v10z',cap:'REW'},{id:'ff',x:238,w:36,sym:'M0 0l-7 -5v10z M8 0l-7 -5v10z',cap:'FF'},{id:'play',x:278,w:48,sym:'M-4 -6l10 6l-10 6z',cap:'PLAY',acc:1}];
+const keys=[{id:'rec',x:100,w:44,sym:'M-4.5 0a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0 -9 0z',cap:'REC',rec:1},{id:'stop',x:150,w:44,sym:'M-4 -4h8v8h-8z',cap:'STOP'},{id:'rew',x:198,w:36,sym:'M0 0l7 -5v10z M-8 0l7 -5v10z',cap:'REW'},{id:'ff',x:238,w:36,sym:'M0 0l-7 -5v10z M8 0l-7 -5v10z',cap:'FF'},{id:'play',x:278,w:48,sym:'M-4 -6l10 6l-10 6z',cap:'PLAY',acc:1}];
 keys.forEach(k=>{
  const g=el('g',{class:'hit',id:'k_'+k.id},$('keys'));
  el('rect',{x:k.x,y:44,width:k.w,height:22,rx:5,fill:k.acc?'url(#copper)':'url(#key)'},g);
  el('rect',{x:k.x+1,y:45,width:k.w-2,height:3,rx:1.5,fill:'#fff',opacity:.45},g);
- el('path',{d:k.sym,transform:`translate(${k.x+k.w/2},53)`,fill:k.acc?'#5a2a12':'#3a3633',opacity:.85},g);
+ el('path',{d:k.sym,transform:`translate(${k.x+k.w/2},53)`,fill:k.rec?'#d0342a':(k.acc?'#5a2a12':'#3a3633'),opacity:k.rec?1:.85},g);
  el('text',{x:k.x+k.w/2,y:80,'font-size':6.5,'font-weight':600,'letter-spacing':1,fill:'#d9d3cc',opacity:.55,'text-anchor':'middle','font-family':'-apple-system,system-ui,sans-serif'},$('p')).textContent=k.cap;
 });
 [[54,106],[306,106],[54,234],[306,234],[180,238]].forEach(([x,y])=>{el('circle',{cx:x,cy:y,r:2.6,fill:'#c9c3bb',opacity:.8},$('cscrews'));el('path',{d:`M${x-1.5} ${y}h3`,stroke:'#555','stroke-width':.7},$('cscrews'))});
@@ -129,7 +129,7 @@ function hub(g){el('circle',{r:11,fill:'#f4f1ec'},g);el('circle',{r:6,fill:'#1a1
 const hL=hub($('reelL')),hR=hub($('reelR'));
 
 let playing=true,seek=0,t=72,dur=228,aL=0,aR=0,speed=0,hiss=.3,last=performance.now(),drag=null;
-const press=id=>{if(id==='play'){playing=true;seek=0}else if(id==='stop'){playing=false;seek=0}else{const d=id==='ff'?1:-1;seek=seek===d?0:d;playing=false}};
+const press=id=>{if(id==='rec')return;if(id==='play'){playing=true;seek=0}else if(id==='stop'){playing=false;seek=0}else{const d=id==='ff'?1:-1;seek=seek===d?0:d;playing=false}};
 keys.forEach(k=>$('k_'+k.id).addEventListener('click',()=>press(k.id)));
 const w=$('wheel');w.style.cursor='ns-resize';
 w.addEventListener('pointerdown',e=>{drag={y:e.clientY,v:hiss};w.setPointerCapture(e.pointerId)});

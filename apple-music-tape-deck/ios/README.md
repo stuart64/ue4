@@ -36,6 +36,17 @@ Both share:
 - **Key sounds:** mechanical key clunks, the motor spinning up and winding down, a whir while winding, and the door popping open. They are generated in code and mix over the music. Switch them off below the player.
 - **Tape type** (Normal, Chrome, Metal) and **noise reduction** (Off, NR, NR+) both cut the hiss; a green NR light shows on the player when noise reduction is on.
 
+## Voice breaks
+
+Record up to 30 seconds of your voice and have it play between songs, like a mixtape.
+
+- Press the red **REC** key on the player (or **Voice breaks › Record a voice break**), talk, then name the clip and choose which song it plays before. It defaults to the next song.
+- **Voice breaks** lists the loaded playlist's songs. Use the microphone button on a song to put a break before it (a new recording or one you already have), and swipe a break to remove it. A break before the first song plays as an intro.
+- When a song ends, the music pauses, the break plays (the reels keep turning and the label shows it), then the next song starts. Press Stop, or "Skip voice break", to cut it short.
+- Recordings stay on the phone, inside Ferric.
+
+Because the songs play in the Music app, Ferric has to keep running to notice when a song ends. While a playlist with breaks is loaded, Ferric keeps a silent audio channel open so iOS lets it run in the background. With shuffle on, a break can only start once its song has begun, so you may hear a split second of the song first.
+
 ## How it plays
 
 Ferric drives the Music app's own player. Whatever the Music app is playing shows up on the tape player, and Ferric's keys control it. Songs keep playing when you leave the app, and the Lock Screen shows the Music app's controls.

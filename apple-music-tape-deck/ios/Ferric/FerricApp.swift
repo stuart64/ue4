@@ -10,7 +10,9 @@ struct FerricApp: App {
             ContentView()
                 .environmentObject(music)
                 .environmentObject(deck)
+                .environmentObject(music.breaks)
                 .preferredColorScheme(.dark)
+                .onAppear { deck.music = music }
         }
     }
 }

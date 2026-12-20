@@ -12,7 +12,7 @@ final class HissEngine {
 
     private let engine = AVAudioEngine()
     private let state = State()
-    private var running = false
+    private var keepAlive = false
     private var stopping = false
 
     init() {
@@ -42,28 +42,29 @@ final class HissEngine {
     }
 
     /// level: 0…1 from the Hiss fader. active: whether the tape is moving (or Noise is latched).
-    func update(level: Double, active: Bool) {
+    /// keepAlive: keep the engine running silently, so iOS keeps Ferric awake in the background
+    /// (needed to catch song changes for voice breaks).
+    func update(level: Double, active: Bool, keepAlive: Bool = false) {
         let target = active ? Float(level * level) * 0.35 : 0
         state.target = target
-        if target > 0 && !running {
+        self.keepAlive = keepAlive
+        if target > 0 || keepAlive {
+            stopping = false
+            guard !engine.isRunning else { return }
             do {
                 // Mix with the Music app instead of interrupting it.
                 try AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
                 try AVAudioSession.sharedInstance().setActive(true)
                 try engine.start()
-                running = true
-            } catch {
-                running = false
-            }
-        } else if target == 0 && running && !stopping {
+            } catch {}
+        } else if engine.isRunning && !stopping {
             // Let the fade finish before stopping the engine.
             stopping = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
-                guard let self else { return }
+                guard let self, self.stopping else { return }
                 self.stopping = false
-                guard self.state.target == 0, self.running else { return }
+                guard self.state.target == 0, !self.keepAlive, self.engine.isRunning else { return }
                 self.engine.pause()
-                self.running = false
             }
         }
     }

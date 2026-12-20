@@ -9,13 +9,16 @@ import AVKit
 struct PocketView: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
+    @EnvironmentObject private var store: VoiceBreakStore
     @Binding var showLibrary: Bool
     var doorOpen: Bool
+    @State private var showRecorder = false
+    @State private var showBreaks = false
 
     var body: some View {
         let f = deck.frame
         VStack(alignment: .leading, spacing: 0) {
-            PocketPlayer(showLibrary: $showLibrary, doorOpen: doorOpen)
+            PocketPlayer(showLibrary: $showLibrary, showRecorder: $showRecorder, doorOpen: doorOpen)
                 .onChange(of: deck.tapeType) { _ in deck.sounds.play(.keyUp) }
                 .onChange(of: deck.noiseReduction) { _ in deck.sounds.play(.keyUp) }
 
@@ -28,6 +31,12 @@ struct PocketView: View {
                     .font(.system(size: 17))
                     .foregroundColor(PocketArt.textDim)
                     .lineLimit(1)
+                if music.breakNow != nil {
+                    Button("Skip voice break") { music.skipBreak() }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(PocketArt.copper)
+                        .padding(.top, 6)
+                }
             }
             .padding(.top, 26)
 
@@ -90,6 +99,24 @@ struct PocketView: View {
             .buttonStyle(.plain)
             .padding(.top, 22)
             .disabled(!music.isAuthorized)
+
+            Button {
+                showBreaks = true
+            } label: {
+                Label("Voice breaks", systemImage: "mic.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .foregroundColor(PocketArt.text)
+                    .background(RoundedRectangle(cornerRadius: 14).stroke(Color(hex: 0x4A4440), lineWidth: 1.5))
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 10)
+        }
+        .sheet(isPresented: $showRecorder) {
+            RecorderView().environmentObject(music).environmentObject(store)
+        }
+        .sheet(isPresented: $showBreaks) {
+            BreaksView().environmentObject(music).environmentObject(store)
         }
     }
 }
@@ -115,6 +142,7 @@ struct PocketPlayer: View {
     @EnvironmentObject private var music: MusicController
     @EnvironmentObject private var deck: DeckAnimator
     @Binding var showLibrary: Bool
+    @Binding var showRecorder: Bool
     var doorOpen: Bool
     @State private var wheelStart: Double?
 
@@ -159,6 +187,7 @@ struct PocketPlayer: View {
                 case .rew: music.wind(forward: false)
                 case .ff: music.wind(forward: true)
                 case .play: Task { await music.play() }
+                case .rec: showRecorder = true
                 }
             }
         }
@@ -206,10 +235,11 @@ struct PocketPlayer: View {
 // MARK: - Drawing
 
 enum PocketArt {
-    enum KeyID: Hashable { case stop, rew, ff, play }
+    enum KeyID: Hashable { case rec, stop, rew, ff, play }
     struct Key: Identifiable { let id: KeyID; let rect: CGRect; let label: String; let caption: String }
 
     static let keys: [Key] = [
+        Key(id: .rec, rect: CGRect(x: 100, y: 44, width: 44, height: 22), label: "Record a voice break", caption: "REC"),
         Key(id: .stop, rect: CGRect(x: 150, y: 44, width: 44, height: 22), label: "Stop or eject", caption: "STOP"),
         Key(id: .rew, rect: CGRect(x: 198, y: 44, width: 36, height: 22), label: "Rewind", caption: "REW"),
         Key(id: .ff, rect: CGRect(x: 238, y: 44, width: 36, height: 22), label: "Fast forward", caption: "FF"),
@@ -260,8 +290,8 @@ enum PocketArt {
             ctx.fill(Path(roundedRect: r, cornerRadius: 5),
                      with: .linearGradient(isPlay ? copperGrad : keyGrad, startPoint: CGPoint(x: 0, y: r.minY), endPoint: CGPoint(x: 0, y: r.maxY)))
             ctx.fill(Path(roundedRect: CGRect(x: r.minX + 1, y: r.minY + 1, width: r.width - 2, height: 3), cornerRadius: 1.5), with: .color(.white.opacity(0.45)))
-            ctx.fill(symbol(key.id, at: CGPoint(x: r.midX, y: r.minY + 9)),
-                     with: .color((isPlay ? Color(hex: 0x5A2A12) : Color(hex: 0x3A3633)).opacity(0.85)))
+            let ink = key.id == .rec ? Color(hex: 0xD0342A) : (isPlay ? Color(hex: 0x5A2A12) : Color(hex: 0x3A3633))
+            ctx.fill(symbol(key.id, at: CGPoint(x: r.midX, y: r.minY + 9)), with: .color(ink.opacity(key.id == .rec ? 1 : 0.85)))
         }
 
         // Body
@@ -393,6 +423,7 @@ enum PocketArt {
             p.move(to: tip); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y - 5)); p.addLine(to: CGPoint(x: tip.x + dx, y: tip.y + 5)); p.closeSubpath()
         }
         switch id {
+        case .rec: p.addEllipse(in: CGRect(x: c.x - 4.5, y: c.y - 4.5, width: 9, height: 9))
         case .stop: p.addRect(CGRect(x: c.x - 4, y: c.y - 4, width: 8, height: 8))
         case .rew: tri(CGPoint(x: c.x - 8, y: c.y), 7); tri(c, 7)
         case .ff: tri(CGPoint(x: c.x + 8, y: c.y), -7); tri(c, -7)
