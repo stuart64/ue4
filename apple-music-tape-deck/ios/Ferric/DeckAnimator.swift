@@ -91,7 +91,7 @@ final class DeckAnimator: NSObject, ObservableObject {
                 // Reading artwork is slow, so only do it when the song changes.
                 lastItemID = item.persistentID
                 counterZero = 0
-                cachedArtwork = item.artwork?.image(at: CGSize(width: 120, height: 120))
+                cachedArtwork = item.artwork?.image(at: CGSize(width: 600, height: 600))   // big enough for the picture label
             }
             f.artwork = cachedArtwork
             f.duration = item.playbackDuration

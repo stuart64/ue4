@@ -48,22 +48,19 @@ struct ContentView: View {
     // MARK: Pocket player
 
     private var pocketScreen: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack { Spacer(); skinSwitch }
+        ZStack(alignment: .top) {
+            PocketView(showLibrary: $showLibrary, doorOpen: showLibrary)
+                .ignoresSafeArea()
+            VStack(spacing: 8) {
                 gates
-                PocketView(showLibrary: $showLibrary, doorOpen: showLibrary)
-                    .padding(.horizontal, 6)
-                    .padding(.top, 12)
                 messageLine
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Capsule().fill(.black.opacity(music.message == nil ? 0 : 0.7)))
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.top, 8)
         }
-        .background(
-            RadialGradient(colors: [Color(hex: 0x34302D), Color(hex: 0x151312)], center: UnitPoint(x: 0.5, y: 0.18), startRadius: 0, endRadius: 560)
-                .ignoresSafeArea()
-        )
+        .statusBarHidden(true)
     }
 
     // MARK: Deck
@@ -211,7 +208,7 @@ struct ContentView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.white.opacity(0.06)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(.regularMaterial))
     }
 
     private func format(_ t: TimeInterval) -> String {

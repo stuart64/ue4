@@ -146,7 +146,7 @@ final class MusicController: ObservableObject {
         playlists = found
             .filter { $0.count > 0 }
             .map { p in
-                let art = p.representativeItem?.artwork?.image(at: CGSize(width: 88, height: 88))
+                let art = p.representativeItem?.artwork?.image(at: CGSize(width: 400, height: 400))
                 return TapePlaylist(id: p.persistentID, name: p.name ?? "Untitled playlist", count: p.count, artwork: art, playlist: p)
             }
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
