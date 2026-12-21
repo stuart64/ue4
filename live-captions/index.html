@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live captions</title>
+<meta name="claude:search" content="A phone captioning tool for talking with deaf and hard of hearing people. Tap Start, turn the phone to face the other person, and speech appears as very large subtitles. White, yellow or black high-contrast text, adjustable size, a flip button for sitting opposite, and a box to type instead. Also known as live subtitles, speech to text or live transcribe.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#fff;--old:#b4b4b4;--bar:#1c1c1c;--edge:#6b6b6b}
+:root[data-look=yellow]{--ink:#ffe600;--old:#c2b435}
+:root[data-look=light]{color-scheme:light;--bg:#fff;--ink:#000;--old:#555;--bar:#ececec;--edge:#777}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 "Atkinson Hyperlegible",Verdana,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+#stage{flex:1;min-height:0;display:flex;flex-direction:column}
+#stage.flip{transform:rotate(180deg)}
+#state{margin:0;padding:10px 16px 6px;display:flex;align-items:center;gap:10px;min-height:42px}
+#state::before{content:"";flex:none;width:14px;height:14px;border-radius:50%;border:2px solid currentColor}
+.live #state::before{background:#ff3b30;border-color:#ff3b30}
+#log{flex:1;min-height:0;overflow-y:auto;padding:0 16px 20px;font-weight:700;line-height:1.22;overflow-wrap:break-word}
+#log p{margin:0 0 .35em;color:var(--old)}
+#log p:last-child{color:var(--ink);margin:0}
+#bar{background:var(--bar);padding:12px 16px max(12px,env(safe-area-inset-bottom));display:grid;gap:10px}
+.live:not(.show) #bar{display:none}
+.row{display:flex;gap:8px;max-width:760px;width:100%;margin:auto}
+.row>*{flex:1}
+button,select,input{font:inherit;color:inherit;min-height:48px;border:2px solid var(--edge);border-radius:10px;background:var(--bg);padding:6px 10px}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #4da3ff;outline-offset:2px}
+#go{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:24px;font-weight:700;min-height:64px}
+#say{flex:3}
+@media(max-height:480px){#bar{gap:6px;padding-block:8px}#go{min-height:48px;font-size:20px}button,select,input{min-height:44px}}
+</style>
+</head>
+<body>
+<main id="stage">
+  <p id="state" role="status">Ready</p>
+  <div id="log" lang="en"><p>Tap Start, then turn the phone to face them.</p></div>
+</main>
+<div id="bar">
+  <div class="row"><button id="go">Start</button></div>
+  <div class="row">
+    <button id="less" aria-label="Smaller text">A−</button>
+    <button id="more" aria-label="Larger text">A+</button>
+    <button id="flip" aria-pressed="false">Flip</button>
+    <button id="clear">Clear</button>
+  </div>
+  <div class="row">
+    <select id="lang" aria-label="Language you speak"></select>
+    <select id="look" aria-label="Text colour">
+      <option value="white">White on black</option><option value="yellow">Yellow on black</option><option value="light">Black on white</option>
+    </select>
+  </div>
+  <form class="row" id="typed">
+    <input id="text" autocomplete="off" enterkeyhint="done" placeholder="Or type here" aria-label="Type a message to show">
+    <button>Next line</button>
+  </form>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i), root=document.documentElement, body=document.body, log=$('log');
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition, android=/Android/i.test(navigator.userAgent);
+const HINT='Tap Start, then turn the phone to face them.';
+const NOMIC='The microphone isn’t available here. Open this page in Safari or Chrome, not inside another app. You can also tap the box below and use the microphone on your keyboard.';
+const LANGS=[['en-GB','English (UK)'],['en-US','English (US)'],['en-AU','English (Australia)'],['en-IN','English (India)'],['cy-GB','Cymraeg'],['ar-SA','العربية'],['zh-CN','中文'],['nl-NL','Nederlands'],['fr-FR','Français'],['de-DE','Deutsch'],['hi-IN','हिन्दी'],['it-IT','Italiano'],['ja-JP','日本語'],['pl-PL','Polski'],['pt-BR','Português (Brasil)'],['pt-PT','Português'],['es-ES','Español'],['es-US','Español (América)'],['tr-TR','Türkçe'],['uk-UA','Українська'],['ur-PK','اردو']];
+const load=(k,d)=>{try{return localStorage.getItem('captions-'+k)||d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem('captions-'+k,v)}catch{}};
+
+let lines=[], current=[], note=HINT, want=false, rec=null, lock=null, fails=0, timer=0, hide=0;
+let size=+load('size',0)||Math.round(Math.max(38,Math.min(72,Math.min(innerWidth,innerHeight)*.125)));
+
+function draw(){
+  const all=[...lines,...current,$('text').value.trim()].filter(Boolean);
+  const show=all.length?all:[note];
+  while(log.children.length>show.length)log.lastChild.remove();
+  while(log.children.length<show.length)log.append(document.createElement('p'));
+  show.forEach((t,i)=>{const p=log.children[i];p.dir='auto';if(p.textContent!==t)p.textContent=t});
+  log.scrollTop=log.scrollHeight;
+}
+function commit(){lines=[...lines,...current].slice(-150);current=[]}
+function status(t){$('state').textContent=t}
+function setSize(n){size=Math.max(24,Math.min(160,n));log.style.fontSize=size+'px';save('size',size);draw()}
+
+// Each event is re-read whole: Android repeats a growing phrase as separate results.
+function read(results){
+  const out=[];let open=false;
+  for(const r of results){
+    const t=r[0].transcript.trim();if(!t)continue;
+    const last=out[out.length-1];
+    if(android&&last&&t.toLowerCase().startsWith(last.toLowerCase()))out[out.length-1]=t;
+    else if(open&&!r.isFinal)out[out.length-1]+=' '+t;
+    else out.push(t);
+    open=!r.isFinal;
+  }
+  return out;
+}
+function listen(){
+  clearTimeout(timer);
+  if(!want||rec||document.hidden)return;
+  const r=rec=new SR();
+  r.lang=$('lang').value;r.interimResults=true;r.continuous=!android;
+  r.onstart=()=>{if(rec===r&&want)status('Listening. Tap the screen for controls.')};
+  r.onresult=e=>{if(rec!==r)return;fails=0;current=read(e.results);draw()};
+  r.onerror=e=>{
+    if(rec!==r)return;
+    if(e.error==='not-allowed'||e.error==='service-not-allowed'||e.error==='audio-capture')stop(NOMIC);
+    else if(e.error==='language-not-supported')stop('This browser can’t caption that language. Choose another one.');
+    else if(e.error==='network'){fails++;status('No connection. Trying again…')}
+    else if(e.error!=='no-speech'&&e.error!=='aborted')fails++;
+  };
+  r.onend=()=>{
+    if(rec!==r)return;
+    rec=null;commit();draw();
+    if(!want)return;
+    if(fails>6)return stop('Captions stopped because speech recognition isn’t responding. Check your internet connection and tap Start.');
+    timer=setTimeout(listen,fails?Math.min(4000,500*fails):120);
+  };
+  try{r.start()}catch{rec=null;fails++;if(fails>6)stop(NOMIC);else timer=setTimeout(listen,500)}
+}
+async function awake(on){
+  try{if(on){const l=await navigator.wakeLock.request('screen');if(want)lock=l;else l.release()}else{lock?.release();lock=null}}catch{}
+}
+function start(){
+  if(!SR)return stop(NOMIC);
+  want=true;fails=0;note='…';body.className='live';$('go').textContent='Stop';status('Starting…');
+  document.activeElement?.blur();draw();listen();awake(true);
+  try{navigator.vibrate?.(60)}catch{}
+}
+function stop(why){
+  want=false;clearTimeout(timer);clearTimeout(hide);
+  const r=rec;
+  if(why){rec=null;commit();try{r?.abort()}catch{}}else try{r?.stop()}catch{}
+  body.className='';$('go').textContent='Start';note=why||HINT;
+  status(why&&lines.length?why:'Stopped');draw();awake(false);
+}
+$('go').onclick=()=>want?stop():start();
+$('stage').onclick=()=>{
+  if(!want)return;
+  body.classList.toggle('show');clearTimeout(hide);draw();
+  if(body.classList.contains('show'))keep();
+};
+function keep(){clearTimeout(hide);hide=setTimeout(()=>{if(want&&!$('text').value&&document.activeElement!==$('text')){body.classList.remove('show');draw()}},6000)}
+$('bar').addEventListener('pointerdown',()=>want&&keep());
+$('less').onclick=()=>setSize(size-6);
+$('more').onclick=()=>setSize(size+6);
+$('flip').onclick=e=>{const f=$('stage').classList.toggle('flip');e.currentTarget.setAttribute('aria-pressed',f)};
+$('clear').onclick=()=>{
+  lines=[];current=[];$('text').value='';
+  if(rec){const r=rec;rec=null;try{r.abort()}catch{}if(want)timer=setTimeout(listen,300)}
+  note=want?'…':HINT;draw();
+};
+$('text').oninput=draw;
+$('typed').onsubmit=e=>{e.preventDefault();const t=$('text').value.trim();if(t){commit0(t)}$('text').value='';draw()};
+function commit0(t){lines=[...lines,t].slice(-150)}
+const nav=navigator.language||'en-GB', saved=load('lang','');
+$('lang').append(...LANGS.map(([v,n])=>new Option(n,v)));
+$('lang').value=(LANGS.find(l=>l[0]===saved)||LANGS.find(l=>l[0]===nav)||LANGS.find(l=>l[0].slice(0,2)===nav.slice(0,2))||LANGS[0])[0];
+$('lang').onchange=()=>{save('lang',$('lang').value);if(rec)try{rec.stop()}catch{}};
+$('look').value=load('look','white');root.dataset.look=$('look').value;
+$('look').onchange=()=>{root.dataset.look=$('look').value;save('look',$('look').value)};
+document.addEventListener('visibilitychange',()=>{if(!want)return;if(document.hidden){try{rec?.stop()}catch{}}else{listen();awake(true)}});
+addEventListener('resize',draw);
+setSize(size);
+}
+</script>
+</body>
+</html>
