@@ -55,6 +55,11 @@ void Voice::start (const LayerParams& p, int layer, SampleSet::Ptr source, int i
     gain = p.level * p.level * juce::Decibels::decibelsToGain (vary (4.0f)) * (0.4f + hit.power);
     double begin = startSeconds;
 
+    // Balance rather than a hard pan: the far side drops away but never quite vanishes.
+    const float pan = moves[(size_t) hit.move].pan;
+    panL = pan > 0 ? 1.0f - pan : 1.0f;
+    panR = pan < 0 ? 1.0f + pan : 1.0f;
+
     if (sample != nullptr)
     {
         increment = sample->rate / sampleRate * ratio;
@@ -83,7 +88,7 @@ void Voice::start (const LayerParams& p, int layer, SampleSet::Ptr source, int i
         fadeOut = length;
         fadeIn = 0;
         guidePole = 0;
-        guideCoefficient = (float) juce::jmin (1.0, (guideSwells ? 6000.0 : layer == Block ? 9000.0 : 2200.0) * ratio / sampleRate);
+        guideCoefficient = (float) juce::jmin (1.0, (guideSwells ? 6000.0 : layer == Block ? 9000.0 : 2200.0) * ratio * ratio / sampleRate);
         gain *= guideSwells ? 0.25f : 1.1f;
         noise.setSeed (r.nextInt64());
     }
@@ -123,8 +128,8 @@ void Voice::render (float* left, float* right, int numSamples)
         {
             if (guideSwells) env = gain * std::pow ((float) n / (float) length, 2.0f);
             guidePole += (noise.nextFloat() * 2.0f - 1.0f - guidePole) * guideCoefficient;
-            left[i] += guidePole * env;
-            right[i] += guidePole * env;
+            left[i] += guidePole * env * panL;
+            right[i] += guidePole * env * panR;
             continue;
         }
 
@@ -138,8 +143,8 @@ void Voice::render (float* left, float* right, int numSamples)
             const float c3 = 0.5f * (d[after] - d[before]) + 1.5f * (d[p] - d[next]);
             return ((c3 * f + c2) * f + c1) * f + d[p];
         };
-        left[i] += read (source[0]) * env;
-        right[i] += read (source[1]) * env;
+        left[i] += read (source[0]) * env * panL;
+        right[i] += read (source[1]) * env * panR;
         position += increment;
     }
 }
@@ -165,13 +170,14 @@ void Engine::prepare (double sampleRate)
 
 void Engine::trigger (const EventPatch& patch, const Hit& hit, int offset)
 {
-    const double contact = patch.contactMs * 0.001;
+    const double contact = hit.contactOnly ? 0.0 : patch.contactMs * 0.001;
 
     for (int layer = 0; layer < numLayers; ++layer)
     {
         const auto& p = patch.params[(size_t) layer];
         const auto& set = patch.samples[(size_t) layer];
         const bool guide = set == nullptr && patch.guideSounds && (layer == Whoosh || layer == Impact || layer == Block);
+        if (hit.contactOnly && ! layers[(size_t) layer].atContact) continue;
         if (! layerPlays (layer, hit.outcome) || (set == nullptr && ! guide) || random.nextFloat() >= p.chance)
             continue;
 

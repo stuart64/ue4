@@ -4,7 +4,7 @@ namespace
 {
     const juce::Colour ground { 0xff20262b }, panel { 0xff2b3339 }, well { 0xff171c20 },
                        ink { 0xffe6e9ea }, quiet { 0xff98a5ad }, accent { 0xffd9482f }, fill { 0xff4d6370 };
-    constexpr int margin = 20, rowHeight = 46, rowsTop = 164;
+    constexpr int margin = 20, rowHeight = 46, rowsTop = 224;
 
     void setUp (juce::Slider& s)
     {
@@ -129,7 +129,7 @@ void LayerRow::refresh()
     juce::String text;
     if (files.size() == 1)      text = juce::File (files[0]).getFileName();
     else if (files.size() > 1)  text = count (files.size(), "sample");
-    else if (missing.isEmpty()) text = bank != Shared && moves[(size_t) bank].strike && ! shared.isEmpty()
+    else if (missing.isEmpty()) text = bank != Shared && moves[(size_t) bank].usesShared() && ! shared.isEmpty()
                                          ? "Shared (" + juce::String (shared.size()) + ")" : "Drop samples here";
     if (! missing.isEmpty()) text << (text.isEmpty() ? "" : ", ") << count (missing.size(), "file") << " missing";
 
@@ -150,7 +150,12 @@ void LayerRow::paint (juce::Graphics& g)
     g.drawText (layers[(size_t) layer].name, 0, 4, nameWidth, 19, juce::Justification::centredLeft);
     g.setColour (quiet);
     g.setFont (juce::FontOptions (12.5f));
-    g.drawText (layers[(size_t) layer].hint, 0, 22, nameWidth, 17, juce::Justification::centredLeft);
+    juce::String hint = layers[(size_t) layer].hint;
+    if (bank != Shared && moves[(size_t) bank].opponent)   // the same layers, heard from the other side
+        hint = layer == Kiai ? "Their shout, as a warning" : layer == Reaction ? "Your own voice, when hit"
+             : layer == Block ? "Forearm, when you defend" : layer == Gi ? "Their uniform, as a warning"
+             : layer == Whoosh ? "The attack coming" : layer == Impact ? "Skin and bone, when you're hit" : "Low weight, when you're hit";
+    g.drawText (hint, 0, 22, nameWidth, 17, juce::Justification::centredLeft);
     if (dragging) { g.setColour (accent); g.drawRect (slot.getBounds().expanded (2), 2); }
 }
 
@@ -177,8 +182,9 @@ MeleeEditor::MeleeEditor (MeleeProcessor& p) : AudioProcessorEditor (p), process
         const int bank = b == 0 ? Shared : b - 1;    // Shared sits first
         auto* tab = tabs.add (new juce::TextButton (bank == Shared ? "Shared" : moves[(size_t) bank].name));
         setUp (*tab);
-        tab->setTooltip (bank == Shared ? "Samples used by any strike whose own slot is empty" : "Click to play");
-        tab->onClick = [this, bank] { select (bank); if (bank != Shared) attack (bank); };
+        tab->setTooltip (bank == Shared ? "Samples used by any strike whose own slot is empty" : moves[(size_t) bank].opponent ? "Click to hear the opponent attack" : "Click to play");
+        tab->onClick = [this, bank] { select (bank); if (bank == Shared) return;
+            if (moves[(size_t) bank].opponent) fight.beginAttack (bank); else attack (bank); };
         addAndMakeVisible (tab);
     }
     for (int l = 0; l < numLayers; ++l)
@@ -200,6 +206,8 @@ MeleeEditor::MeleeEditor (MeleeProcessor& p) : AudioProcessorEditor (p), process
         return std::make_unique<juce::SliderParameterAttachment> (*processor.state.getParameter (id), s);
     };
     guardAttachment = attach (guard, "guard");
+    attacksAttachment = attach (attacks, "attacks");
+    attacks.setTooltip ("How often the opponent attacks. They wait until you make a move");
     roomAttachment = attach (room, "room");
     outputAttachment = attach (output, "output");
     setUp (contact);
@@ -223,13 +231,34 @@ MeleeEditor::MeleeEditor (MeleeProcessor& p) : AudioProcessorEditor (p), process
     if (processor.isRecording()) record.setButtonText ("Stop recording");
 
     pad.onMove = [this] (int m) { attack (m); };
+    pad.onDefend = [this] (int m) { defend (m); };
     pad.onRecord = [this] { toggleRecording(); };
     pad.onConnectionChange = [this] (juce::String name) { padName = name; repaint(); };
     fight.onStep = [this] { perform ({ Step, Outcome::Hit, 0.5f }); };
     fight.onKnockout = [this] { perform ({ Fall, Outcome::Hit, 0.8f }); };
 
+    // You hear the attack coming at once; whether it lands is only known when it arrives.
+    fight.onTell = [this] (int m)
+    {
+        processor.play ({ m, Outcome::Miss, 0.7f });
+        return processor.contactMs (m) * 0.001f;
+    };
+    fight.onLanding = [this] (int m, bool defended)
+    {
+        Hit hit { m, defended ? Outcome::Block : Outcome::Hit, 0.7f };
+        hit.contactOnly = true;
+        processor.play (hit);
+        pad.rumble (defended ? 0.3f : 1.0f, defended ? 80 : 220);
+        lastHit = juce::String (defended ? "Defended: " : "You're hit: ") + juce::String (moves[(size_t) m].name).toLowerCase();
+    };
+    fight.onPlayerDown = [this]
+    {
+        processor.play ({ Fall, Outcome::Hit, 0.9f });
+        lastHit = "You're down";
+    };
+
     select (processor.selectedBank);
-    setSize (1120, 628);
+    setSize (1120, 688);
     lastTick = juce::Time::getMillisecondCounterHiRes();
     startTimerHz (60);
 }
@@ -240,8 +269,15 @@ MeleeEditor::~MeleeEditor()
     setLookAndFeel (nullptr);
 }
 
+void MeleeEditor::defend (int move)
+{
+    fight.playerActed();
+    fight.defend (move);
+}
+
 void MeleeEditor::attack (int move)
 {
+    fight.playerActed();
     const bool strike = moves[(size_t) move].strike;
     const bool guards = pad.guard || heldKeys.count ('G') > 0 || random.nextFloat() < (float) guard.getValue();
     Hit hit;
@@ -322,7 +358,9 @@ void MeleeEditor::timerCallback()
     float walk = pad.walk;
     if (heldKeys.count ('A') > 0) walk = -1;
     if (heldKeys.count ('D') > 0) walk = 1;
+    if (std::abs (walk) > 0.0f) fight.playerActed();
     fight.update (dt, walk, knockdowns.getToggleState());
+    fight.updateOpponent (dt, (float) attacks.getValue(), random.nextFloat(), random.nextFloat());
 
     for (Hit hit; processor.nextMidiHit (hit);)
         if (hit.move != Step)
@@ -334,7 +372,8 @@ void MeleeEditor::timerCallback()
     int inReach = 0;
     for (auto& m : moves) inReach += m.strike && fight.distance <= m.reach ? 1 : 0;
     juce::String s = lastHit;
-    s << "     Opponent: " << (fight.isDown() ? "down" : juce::String (juce::roundToInt (fight.stamina)) + " % stamina")
+    s << "     You: " << (fight.isPlayerDown() ? "down" : juce::String (juce::roundToInt (fight.playerStamina)) + " %")
+      << "     Opponent: " << (fight.isDown() ? "down" : juce::String (juce::roundToInt (fight.stamina)) + " %")
       << "     Range: " << (inReach == 6 ? "close" : inReach == 0 ? "out of reach" : "kicks only");
     if (inReach < 6 && fight.distance <= moves[Cross].reach) s = s.replace ("kicks only", "no uppercut");
     if (fight.combo > 1) s << "     " << fight.combo << " hits";
@@ -344,12 +383,16 @@ void MeleeEditor::timerCallback()
 bool MeleeEditor::keyPressed (const juce::KeyPress& key)
 {
     if (key.getModifiers().isCommandDown() || key.getModifiers().isAltDown()) return false;
+    for (auto [arrow, move] : { std::pair (juce::KeyPress::upKey, (int) FromUp), { juce::KeyPress::downKey, (int) FromDown },
+                                { juce::KeyPress::leftKey, (int) FromLeft }, { juce::KeyPress::rightKey, (int) FromRight } })
+        if (key.getKeyCode() == arrow) { if (heldKeys.insert (arrow).second) defend (move); return true; }
+
     const int code = juce::CharacterFunctions::toUpperCase ((juce::juce_wchar) key.getKeyCode());
     const bool isNew = heldKeys.insert (code).second;     // ignore auto-repeat
     if (code == 'A' || code == 'D' || code == 'G') return true;
     if (code == 'R') { if (isNew) toggleRecording(); return true; }
     for (int m = 0; m < numMoves; ++m)
-        if (code == moves[(size_t) m].key) { if (isNew) attack (m); return true; }
+        if (moves[(size_t) m].key != 0 && code == moves[(size_t) m].key) { if (isNew) attack (m); return true; }
     heldKeys.erase (code);
     return false;
 }
@@ -377,9 +420,12 @@ void MeleeEditor::paint (juce::Graphics& g)
     for (int i = 0; i < tabs.size(); ++i)
     {
         const auto area = tabs[i]->getBounds().translated (0, 32).withHeight (18);
-        const juce::String hint = i == 0 ? juce::String ("fallback") : padName.isEmpty() ? "key " + juce::String::charToString ((juce::juce_wchar) moves[(size_t) i - 1].key) : juce::String (moves[(size_t) i - 1].padButton);
+        const juce::String hint = i == 0 ? juce::String ("fallback") : padName.isEmpty() && moves[(size_t) i - 1].opponent ? juce::String (moves[(size_t) i - 1].id).fromLastOccurrenceOf ("_", false, false) + " arrow"
+                                : padName.isEmpty() ? "key " + juce::String::charToString ((juce::juce_wchar) moves[(size_t) i - 1].key) : juce::String (moves[(size_t) i - 1].padButton);
         g.drawText (hint, area, juce::Justification::centred);
     }
+
+    g.drawText ("Opponent's attacks. Press the direction you hear to defend", margin + 4 * (tabs[0]->getWidth() + 6) + 10, tabs[FromUp + 1]->getY(), 420, 32, juce::Justification::centredLeft);
 
     const int headings = rowsTop - 22;
     g.drawText ("Samples", margin + LayerRow::nameWidth, headings, 200, 18, juce::Justification::centredLeft);
@@ -398,10 +444,11 @@ void MeleeEditor::paint (juce::Graphics& g)
 
     const auto label = [&] (const juce::Slider& s, const char* text)
     {
-        if (s.isVisible()) g.drawText (text, s.getBounds().translated (0, -20).withHeight (18).withWidth (170), juce::Justification::centredLeft);
+        if (s.isVisible()) g.drawText (text, s.getBounds().translated (0, -20).withHeight (18).withWidth (150), juce::Justification::centredLeft);
     };
     label (contact, "Time to contact");
     label (guard, "Opponent guard");
+    label (attacks, "Opponent attacks");
     label (room, "Room");
     label (output, "Output");
 
@@ -416,16 +463,16 @@ void MeleeEditor::resized()
     message.setBounds (410, 16, loadFolder.getX() - 420, 30);
     message.setMinimumHorizontalScale (0.7f);
 
-    const float w = (float) (getWidth() - 2 * margin + 6) / (float) tabs.size();
+    const float w = (float) (getWidth() - 2 * margin + 6) / 9.0f;   // yours on one row, the opponent's below
     for (int i = 0; i < tabs.size(); ++i)
-        tabs[i]->setBounds (margin + (int) (w * (float) i), 66, (int) w - 6, 32);
+        tabs[i]->setBounds (margin + (int) (w * (float) (i % 9)), i < 9 ? 66 : 124, (int) w - 6, 32);
 
     for (int i = 0; i < rows.size(); ++i)
         rows[i]->setBounds (margin, rowsTop + i * rowHeight, getWidth() - 2 * margin, rowHeight);
 
     const int y = rowsTop + numLayers * rowHeight + 38;
     int x = margin;
-    for (auto* s : { &guard, &room, &output, &contact }) { s->setBounds (x, y, 170, 30); x += 186; }
+    for (auto* s : { &guard, &attacks, &room, &output, &contact }) { s->setBounds (x, y, 150, 30); x += 162; }
     follow.setBounds (getWidth() - margin - 90, y, 90, 30);
     knockdowns.setBounds (follow.getX() - 118, y, 110, 30);
     status.setBounds (margin - 5, y + 44, getWidth() - 2 * margin, 30);

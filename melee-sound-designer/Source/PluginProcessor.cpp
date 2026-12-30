@@ -32,7 +32,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout MeleeProcessor::createLayout
         const auto& move = moves[(size_t) m];
         auto group = std::make_unique<juce::AudioProcessorParameterGroup> (move.id, move.name, "|");
         const juce::String prefix = juce::String (move.name) + " ";
-        addTo (*group, contactId (m), prefix + "contact", { 0, 800, 1 }, move.contactMs, unit ("ms", 0));
+        addTo (*group, contactId (m), prefix + "contact", { 0, move.opponent ? 2000.0f : 800.0f, 1 }, move.contactMs, unit ("ms", 0));
 
         for (int l = 0; l < numLayers; ++l)
         {
@@ -40,15 +40,16 @@ juce::AudioProcessorValueTreeState::ParameterLayout MeleeProcessor::createLayout
             const juce::String name = prefix + layer.name + " ";
             // Chance defaults keep the voices from firing on every strike, but a fall or step should not be hit and miss.
             addTo (*group, paramId (m, l, "level"),  name + "level",  { 0, 1 }, layer.level, percent);
-            addTo (*group, paramId (m, l, "pitch"),  name + "pitch",  { -24, 24, 0.1f }, 0, unit ("st", 1));
+            addTo (*group, paramId (m, l, "pitch"),  name + "pitch",  { -24, 24, 0.1f }, layer.atContact ? 0.0f : move.tellPitch, unit ("st", 1));
             addTo (*group, paramId (m, l, "length"), name + "length", { 0.05f, 1 }, 1, percent);
             addTo (*group, paramId (m, l, "timing"), name + "timing", { -200, 400, 1 }, layer.timingMs, unit ("ms", 0));
             addTo (*group, paramId (m, l, "random"), name + "random", { 0, 1 }, 0.3f, percent);
-            addTo (*group, paramId (m, l, "chance"), name + "chance", { 0, 1 }, move.strike ? layer.chance : 1.0f, percent);
+            addTo (*group, paramId (m, l, "chance"), name + "chance", { 0, 1 }, move.usesShared() ? layer.chance : 1.0f, percent);
         }
         layout.add (std::move (group));
     }
     add (layout, "guard", "Opponent guard", { 0, 1 }, 0.15f, percent);
+    add (layout, "attacks", "Opponent attacks", { 0, 1 }, 0.35f, percent);
     add (layout, "room", "Room", { 0, 1 }, 0.12f, percent);
     add (layout, "output", "Output", { -36, 12, 0.1f }, 0, unit ("dB", 1));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID ("knockdowns", 1), "Knockdowns", true));
@@ -101,7 +102,7 @@ void MeleeProcessor::trigger (const Hit& hit, int offset)
 
     const juce::SpinLock::ScopedLockType lock (liveLock);   // only ever held for a pointer swap
     for (size_t l = 0; l < numLayers; ++l)
-        patch.samples[l] = live[m][l] != nullptr || ! moves[m].strike ? live[m][l] : live[Shared][l];
+        patch.samples[l] = live[m][l] != nullptr || ! moves[m].usesShared() ? live[m][l] : live[Shared][l];
     engine.trigger (patch, hit, offset);
 }
 
@@ -115,7 +116,7 @@ void MeleeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     {
         const auto message = m.getMessage();
         Hit hit;
-        if (message.isNoteOn() && moveForNote (message.getNoteNumber(), hit.move, hit.outcome))
+        if (message.isNoteOn() && moveForNote (message.getNoteNumber(), hit.move, hit.outcome, hit.contactOnly))
         {
             hit.power = message.getFloatVelocity();
             trigger (hit, m.samplePosition);
@@ -134,7 +135,7 @@ void MeleeProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiB
     for (Hit hit; toAudio.pop (hit);)
     {
         trigger (hit, 0);
-        const int note = noteFor (hit.move, hit.outcome);
+        const int note = noteFor (hit.move, hit.outcome, hit.contactOnly);
         for (auto& off : noteOffs)
             if (off.note == note) { midi.addEvent (juce::MidiMessage::noteOff (1, note), 0); off.note = -1; }
         for (auto& off : noteOffs)
@@ -217,9 +218,15 @@ bool MeleeProcessor::matchFileName (const juce::String& relativePath, int& bank,
 
     bank = Shared;
     layer = -1;
+    // Directions only count next to "opponent", so "jab_left_01" is still a jab.
+    if (words.contains ("opponent") || words.contains ("opp"))
+        for (int m = FromUp; m <= FromRight; ++m)
+            if (words.contains (juce::String (moves[(size_t) m].id).fromLastOccurrenceOf ("_", false, false)))
+                bank = m;
+    const bool opponent = bank != Shared;
     for (auto& word : words)   // later words win, so the file name outranks its folder
     {
-        for (int m = 0; m < numMoves; ++m)
+        for (int m = 0; m < numMoves && ! opponent; ++m)
             if (word.startsWith (moves[(size_t) m].id) || (m == Step && word.startsWith ("footstep")) || (m == Fall && word == "bodyfall"))
                 bank = m;
         for (int l = 0; l < numLayers; ++l)
@@ -232,6 +239,7 @@ bool MeleeProcessor::matchFileName (const juce::String& relativePath, int& bank,
         }
     }
     if (layer < 0 && (bank == Fall || bank == Step)) layer = Impact;
+    if (layer < 0 && opponent) layer = Whoosh;
     return layer >= 0;
 }
 

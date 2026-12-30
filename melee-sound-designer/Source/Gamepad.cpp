@@ -65,8 +65,6 @@ void Gamepad::poll()
     const auto button = [this] (SDL_GamepadButton b) { return SDL_GetGamepadButton (pad, b); };
 
     walk = axis (SDL_GAMEPAD_AXIS_LEFTX);
-    if (button (SDL_GAMEPAD_BUTTON_DPAD_LEFT))  walk = -1.0f;
-    if (button (SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) walk = 1.0f;
     power = axis (SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
     guard = button (SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
     bend = axis (SDL_GAMEPAD_AXIS_RIGHTX);
@@ -81,6 +79,10 @@ void Gamepad::poll()
         { Roundhouse, button (SDL_GAMEPAD_BUTTON_EAST) },
         { SpinKick,   axis (SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > (wasSpin ? 0.25f : 0.4f) },
         { Fall,       button (SDL_GAMEPAD_BUTTON_BACK) },
+        { FromUp,     button (SDL_GAMEPAD_BUTTON_DPAD_UP) },
+        { FromDown,   button (SDL_GAMEPAD_BUTTON_DPAD_DOWN) },
+        { FromLeft,   button (SDL_GAMEPAD_BUTTON_DPAD_LEFT) },
+        { FromRight,  button (SDL_GAMEPAD_BUTTON_DPAD_RIGHT) },
         { record,     button (SDL_GAMEPAD_BUTTON_START) },
     };
     juce::uint32 now = 0;
@@ -90,6 +92,7 @@ void Gamepad::poll()
     const auto pressed = now & ~lastButtons;
     lastButtons = now;
     for (int m = 0; m < numMoves; ++m)
-        if ((pressed & (1u << m)) != 0 && onMove) onMove (m);
+        if ((pressed & (1u << m)) != 0)
+            if (auto& handler = moves[(size_t) m].opponent ? onDefend : onMove) handler (m);
     if ((pressed & (1u << record)) != 0 && onRecord) onRecord();
 }

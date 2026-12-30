@@ -1,5 +1,6 @@
 // Drives the real processor, fight rules and gamepad code without a window or a sound card.
 #include <iostream>
+#include <set>
 #include <SDL3/SDL.h>
 #include "Fight.h"
 #include "Gamepad.h"
@@ -81,6 +82,10 @@ int main()
     matches ("BodyFall_01.wav", Fall, Impact);
     matches ("footsteps 1.wav", Step, Impact);
     matches ("uppercut-gi.aif", Uppercut, Gi);
+    matches ("opponent_left_01.wav", FromLeft, Whoosh);
+    matches ("Opponent/Up/gi 2.wav", FromUp, Gi);
+    matches ("opponent down upper kiai.wav", FromDown, Kiai);
+    matches ("jab_left_impact.wav", Jab, Impact);
     matches ("ambience.wav", Shared, -1);
 
     std::cout << "Playing" << std::endl;
@@ -137,6 +142,27 @@ int main()
     out = run (*p, 1);
     check (level (out) <= 1.0f && level (out) > 0.5f, "sixty hits at once stay below full scale: " + juce::String (level (out), 3));
 
+    for (int m : { FromLeft, FromRight })
+    {
+        p->setSamples (m, Whoosh, { makeSample (dir.getChildFile ("o.wav"), 0.1).getFullPathName() });
+        p->play ({ m, Outcome::Miss, 0.7f });
+        out = run (*p, 1.5);
+        const float l = out.audio.getMagnitude (0, 0, out.audio.getNumSamples()), r = out.audio.getMagnitude (1, 0, out.audio.getNumSamples());
+        check (m == FromLeft ? l > r * 5 : r > l * 5, juce::String (moves[(size_t) m].name) + " is heard on that side");
+        check (out.midi.size() == 2 && out.midi[0].getNoteNumber() == noteFor (m, Outcome::Miss), "and leaves as a swing-only note");
+    }
+    p->setSamples (Shared, Block, { makeSample (dir.getChildFile ("b.wav")).getFullPathName() });
+    Hit landing { FromUp, Outcome::Block, 0.7f };
+    landing.contactOnly = true;
+    p->play (landing);
+    out = run (*p, 1);
+    check (peakTime (out) < 0.003 && level (out) > 0.1f, "a landing sounds at once");
+    note.clear();
+    note.addEvent (juce::MidiMessage::noteOn (1, out.midi[0].getNoteNumber(), 0.7f), 0);
+    out = run (*p, 1, note);
+    check (peakTime (out) < 0.003 && level (out) > 0.1f, "and plays back the same from its MIDI note");
+    check (p->state.getRawParameterValue ("opp_up_whoosh_pitch")->load() > 5 && p->state.getRawParameterValue ("opp_down_whoosh_pitch")->load() < -5, "up is pitched above down by default");
+
     check (p->startRecording().isEmpty(), "recording starts");
     p->play ({ Jab, Outcome::Hit, 0.6f });
     out = run (*p, 1);
@@ -189,10 +215,43 @@ int main()
     for (int i = 0; i < 120; ++i) f.update (1 / 60.0f, 0, true);
     check (! f.isDown() && f.stamina == 100, "the opponent gets back up");
 
+    {
+        Fight o;
+        int tells = 0, defended = 0, landed = 0, downs = 0, last = -1;
+        std::set<int> directions;
+        int answerWith = -2;      // -2 answers correctly, -1 not at all
+        o.onTell = [&] (int m) { ++tells; last = m; directions.insert (m); return 0.5f; };
+        o.onLanding = [&] (int, bool d) { ++(d ? defended : landed); };
+        o.onPlayerDown = [&] { ++downs; };
+        juce::Random dice (5);
+        const auto fight = [&] (float seconds, bool active)
+        {
+            for (int i = 0; i < (int) (seconds * 60); ++i)
+            {
+                if (active) o.playerActed();
+                const int before = tells;
+                o.updateOpponent (1 / 60.0f, 1.0f, dice.nextFloat(), dice.nextFloat());
+                if (tells > before && answerWith == -2) { o.defend (last); o.defend (last == FromUp ? FromDown : FromUp); }
+            }
+        };
+        fight (20, false);
+        check (tells == 0, "the opponent waits until you act");
+        fight (40, true);
+        check (directions.size() == 4 && landed == 0 && defended > 10 && o.playerStamina == 100, "the right answer always defends: " + juce::String (defended) + " attacks from all four sides");
+        o.beginAttack (FromLeft); o.defend (FromLeft); fight (0.6f, false);
+        o.distance = 0.3f;
+        check (o.outcomeOf (Jab, true) == Outcome::Hit, "defending opens the opponent's guard");
+        answerWith = -1;
+        fight (30, true);
+        check (landed > 8 && downs > 0, "unanswered attacks land, and put you down");
+    }
+
     std::cout << "Gamepad" << std::endl;
     Gamepad pad;
     std::vector<int> pressed;
     int records = 0;
+    std::vector<int> defends;
+    pad.onDefend = [&] (int m) { defends.push_back (m); };
     pad.onMove = [&] (int m) { pressed.push_back (m); };
     pad.onRecord = [&] { ++records; };
     SDL_VirtualJoystickDesc desc;
@@ -207,7 +266,8 @@ int main()
     SDL_SetJoystickVirtualAxis (joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768);
     for (int i = 0; i < 130; ++i) pad.poll();
     check (pad.name.isNotEmpty(), "connects: " + pad.name);
-    for (int b : { SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START })
+    for (int b : { SDL_GAMEPAD_BUTTON_WEST, SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_START,
+                   SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN, SDL_GAMEPAD_BUTTON_DPAD_LEFT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT })
     {
         SDL_SetJoystickVirtualButton (joystick, b, true);
         pad.poll(); pad.poll();
@@ -217,6 +277,7 @@ int main()
     SDL_SetJoystickVirtualAxis (joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767);
     pad.poll(); pad.poll();
     check (pressed == std::vector<int> { Jab, Cross, Uppercut, FrontKick, Roundhouse, Fall, SpinKick } && records == 1, "each button plays its move once per press");
+    check (defends == std::vector<int> { FromUp, FromDown, FromLeft, FromRight }, "the D-pad defends in four directions");
     SDL_SetJoystickVirtualAxis (joystick, SDL_GAMEPAD_AXIS_LEFTX, -32768);
     SDL_SetJoystickVirtualAxis (joystick, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 32767);
     SDL_SetJoystickVirtualButton (joystick, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true);

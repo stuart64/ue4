@@ -14,6 +14,7 @@ public:
     ~Gamepad() override;
 
     std::function<void (int move)> onMove;
+    std::function<void (int move)> onDefend;    // FromUp, FromDown, FromLeft or FromRight
     std::function<void()> onRecord;
     std::function<void (juce::String name)> onConnectionChange;   // empty when unplugged
 

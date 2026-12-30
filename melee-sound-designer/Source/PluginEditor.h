@@ -61,6 +61,7 @@ private:
     void timerCallback() override;
     void attack (int move);
     void perform (const Hit&);
+    void defend (int move);
     void select (int bank);
     void toggleRecording();
     void report (const MeleeProcessor::LoadResult&);
@@ -79,8 +80,8 @@ private:
     juce::OwnedArray<juce::TextButton> tabs;
     juce::OwnedArray<LayerRow> rows;
     juce::TextButton loadFolder { "Load sample folder" }, record { "Record" }, knockdowns { "Knockdowns" }, follow { "Follow" };
-    juce::Slider contact, guard, room, output;
-    std::unique_ptr<juce::SliderParameterAttachment> contactAttachment, guardAttachment, roomAttachment, outputAttachment;
+    juce::Slider contact, guard, attacks, room, output;
+    std::unique_ptr<juce::SliderParameterAttachment> contactAttachment, guardAttachment, attacksAttachment, roomAttachment, outputAttachment;
     std::unique_ptr<juce::ButtonParameterAttachment> knockdownAttachment;
     juce::Label message, status;
     juce::TooltipWindow tooltips { this };

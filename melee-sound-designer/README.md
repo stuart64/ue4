@@ -33,7 +33,8 @@ The results are in `build/Melee_artefacts/Release/`. On Linux, install JUCE's us
 
 | While playing | Controller | Key |
 |---|---|---|
-| Step away / step in | left stick or D-pad | A / D |
+| Step away / step in | left stick | A / D |
+| Defend up, down, left, right | D-pad | arrow keys |
 | Opponent blocks | hold LB / L1 | hold G |
 | Hit harder | squeeze LT / L2 | hold Shift |
 | Bend pitch, up to an octave | right stick | |
@@ -41,6 +42,22 @@ The results are in `build/Melee_artefacts/Release/`. On Linux, install JUCE's us
 
 Step back and strikes start to miss: the uppercut first, then punches, then kicks. The opponent
 also blocks now and then (**Opponent guard**), and falls when stamina runs out (**Knockdowns**).
+
+### The opponent's attacks
+
+You hear each attack before it lands, and defend by pressing the direction it comes from. Your first
+press counts. Get it right and it is blocked, and the opponent can't guard for a second, so hit back.
+Get it wrong, or too late, and you are hit.
+
+- **Left** and **right** come from that speaker, so use headphones or stereo speakers.
+- **Up** and **down** are pitched higher and lower, because stereo can't place a sound above or below
+  you. Give them clearly different samples to make them easier to tell apart.
+- **Time to contact** on each direction sets how much warning you get. It starts at 800 ms and goes up to two seconds.
+- **Opponent attacks** sets how often they come. At 0 % they never do. The opponent waits for you to
+  make a move, and stops after eight seconds without one.
+
+In these four banks Whoosh, Gi and Kiai are the warning; Impact, Body and Reaction play when you are
+hit (Reaction is your own voice), and Block plays when you defend.
 
 The controller works while the Melee window is open. Recordings go to `Documents/Melee Recordings`.
 
@@ -59,7 +76,7 @@ random and never repeats the last one.
 | Block | block | on contact |
 | Reaction | hit | 60 ms after contact |
 
-**Shared** is the bank to fill first. Any punch or kick with an empty slot plays the Shared samples
+**Shared** is the bank to fill first. Any punch, kick or opponent attack with an empty slot plays the Shared samples
 through its own controls. Body fall and Footstep only play their own samples.
 
 Drop files on a slot, or use **Load sample folder**, which sorts files by the words in their names:
@@ -69,6 +86,8 @@ Drop files on a slot, or use **Load sample folder**, which sorts files by the wo
     Roundhouse/kiai 2.wav    Roundhouse, Kiai
     bodyfall_01.wav          Body fall, Impact
     footstep_03.wav          Footstep, Impact
+    opponent_left_01.wav     From left, Whoosh
+    opponent_up_gi_01.wav    From up, Gi
 
 Move words: `jab cross upper front round spin fall step`. Layer words are in `Source/Moves.h`.
 Loading a folder replaces only the slots it has files for.
@@ -79,7 +98,9 @@ Until anything is loaded, plain noise stands in so you can check the controls.
 ## In a DAW
 
 Controller hits are also sent out as MIDI notes, so you can record a performance and edit it.
-A miss is the hit note plus 12, a block is plus 24, and velocity is power.
+A miss is the hit note plus 12, a block is plus 24, and velocity is power. Opponent attacks (44 to 47: up,
+down, left, right) send two notes: plus 12 when you hear it coming, then plus 36 if it lands or plus 48 if
+you defend.
 
 ## Extending it
 
@@ -87,7 +108,7 @@ A miss is the hit note plus 12, a block is plus 24, and velocity is power.
 |---|---|
 | `Source/Moves.h` | Tables of moves, layers, names, default timing and MIDI notes. A new row adds its parameters, slots and controls |
 | `Source/Engine.*` | Sample playback, layering, room and output |
-| `Source/Fight.h` | Distance, blocking, stamina, knockdowns |
+| `Source/Fight.h` | Distance, blocking, stamina, knockdowns, the opponent's attacks |
 | `Source/Gamepad.*` | Controller mapping |
 | `Source/PluginProcessor.*` | Parameters, sample slots, MIDI, recording, saving |
 | `Source/PluginEditor.*` | The window |

@@ -4,7 +4,9 @@
 // Everything specific to the fight lives in these tables. To add a move or a layer,
 // add it to the enum and the table; parameters, slots, MIDI notes and the window follow.
 
-enum Move { Jab, Cross, Uppercut, FrontKick, Roundhouse, SpinKick, Fall, Step, numMoves };
+enum Move { Jab, Cross, Uppercut, FrontKick, Roundhouse, SpinKick, Fall, Step,
+            FromUp, FromDown, FromLeft, FromRight,   // the opponent's attacks, by where they come from
+            numMoves };
 constexpr int Shared = numMoves;          // sample bank used when a strike has no sample of its own
 constexpr int numBanks = numMoves + 1;
 
@@ -15,11 +17,16 @@ struct MoveInfo
     const char* name;
     const char* id;          // parameter prefix, and the word looked for in file names
     const char* padButton;
-    char key;
+    char key;                // 0 for none
     float contactMs;         // default time from press to contact
     float reach;             // how far away the opponent can be, 0..1
     float damage;
-    bool strike;             // strikes can miss or be blocked, and fall back to the Shared bank
+    bool strike;             // your punches and kicks: can miss or be blocked
+    bool opponent = false;   // their attacks: heard coming, then landing or defended
+    float pan = 0;           // -1..1
+    float tellPitch = 0;     // default pitch of the layers you hear coming, in semitones
+
+    bool usesShared() const { return strike || opponent; }   // plays the Shared bank when a slot is empty
 };
 
 inline const std::array<MoveInfo, numMoves> moves {{
@@ -31,6 +38,11 @@ inline const std::array<MoveInfo, numMoves> moves {{
     { "Spin kick",  "spin",  "RT / R2",      'P', 330.0f, 0.80f, 24.0f, true  },
     { "Body fall",  "fall",  "View / Share", 'N', 420.0f, 0.0f,   0.0f, false },
     { "Footstep",   "step",  "Left stick",   'M',   0.0f, 0.0f,   0.0f, false },
+    // Speakers can't place a sound above or below you, so up and down are told apart by pitch.
+    { "From up",    "opp_up",    "D-pad up",    0, 800.0f, 0.0f, 12.0f, false, true,  0.0f,  7.0f },
+    { "From down",  "opp_down",  "D-pad down",  0, 800.0f, 0.0f, 12.0f, false, true,  0.0f, -7.0f },
+    { "From left",  "opp_left",  "D-pad left",  0, 800.0f, 0.0f, 12.0f, false, true, -0.9f,  0.0f },
+    { "From right", "opp_right", "D-pad right", 0, 800.0f, 0.0f, 12.0f, false, true,  0.9f,  0.0f },
 }};
 
 enum Layer { Whoosh, Gi, Kiai, Impact, Body, Block, Reaction, numLayers };
@@ -62,15 +74,22 @@ inline bool layerPlays (int layer, Outcome o)
     return o == Outcome::Hit ? l.onHit : o == Outcome::Miss ? l.onMiss : l.onBlock;
 }
 
-// MIDI: hits from C2 (36), the same moves missing an octave up, and blocked two octaves up.
+// MIDI: hits from C2 (36). Each octave above plays the same moves another way:
+// +12 swing only (a miss, or an opponent's attack coming), +24 blocked,
+// +36 only the landing of a hit, +48 only the landing of a block.
 constexpr int firstNote = 36;
-static_assert (numMoves <= 12, "each outcome has one octave of notes");
-inline int noteFor (int move, Outcome o) { return firstNote + move + 12 * (int) o; }
-inline bool moveForNote (int note, int& move, Outcome& outcome)
+static_assert (numMoves <= 12, "each octave holds one note per move");
+inline int noteFor (int move, Outcome o, bool contactOnly = false)
+{
+    const int octave = ! contactOnly ? (int) o : o == Outcome::Block ? 4 : 3;
+    return firstNote + move + 12 * octave;
+}
+inline bool moveForNote (int note, int& move, Outcome& outcome, bool& contactOnly)
 {
     const int n = note - firstNote;
-    if (n < 0 || n >= 36 || n % 12 >= numMoves) return false;
+    if (n < 0 || n >= 60 || n % 12 >= numMoves) return false;
     move = n % 12;
-    outcome = (Outcome) (n / 12);
+    contactOnly = n >= 36;
+    outcome = ! contactOnly ? (Outcome) (n / 12) : n >= 48 ? Outcome::Block : Outcome::Hit;
     return true;
 }

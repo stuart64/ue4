@@ -39,6 +39,7 @@ struct Hit
     Outcome outcome = Outcome::Hit;
     float power = 0.6f;       // 0..1
     float bend = 0.0f;        // semitones
+    bool contactOnly = false; // just the landing, now: the swing has already been heard
 };
 
 class Voice
@@ -57,7 +58,7 @@ private:
     SampleSet::Sample* sample = nullptr;   // null plays the guide sound
     double position = 0, increment = 1;
     int delay = 0, n = 0, length = 0, fadeIn = 0, fadeOut = 1;
-    float gain = 0;
+    float gain = 0, panL = 1, panR = 1;
     float guidePole = 0, guideCoefficient = 0.1f;
     bool guideSwells = false;
     juce::Random noise;
