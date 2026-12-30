@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Melee by ear</title>
+<meta name="claude:search" content="A karate sparring game played by sound. Tap six pads to punch and kick, listen for the opponent's attacks from up, down, left or right, and tap that side of the blue mat to defend. Record or load your own whooshes, hits and shouts for every move, then export them as WAV files. Red and blue competition mats. Also an audio game, fight sound design tool, foley sampler.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ao:#1450a3;--ao2:#1a5cb8;--ao3:#0f4289;--aka:#c4202e;--aka2:#a31624;--gi:#fff;--ink:#101a30;--big:"Dela Gothic One","Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--aka);color:#fff;font:500 16px/1.4 "Zen Kaku Gothic New",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:-3px}
+[hidden]{display:none!important}
+claude-header{display:flex;align-items:center;gap:4px;height:44px;flex:none;padding:0 12px;background:var(--ink);--claude-background:var(--ink);--claude-color:#fff}
+h1{font:400 18px/1 var(--big);margin:0 auto 0 0}
+nav{display:flex}nav button{background:none;height:44px;padding:0 12px;border-bottom:3px solid transparent}
+nav [aria-pressed=true]{border-color:#fff;font-weight:700}
+main{flex:1;min-height:0}
+#fight{height:100%;display:grid;grid-template-rows:minmax(0,1.05fr) minmax(0,1fr)}
+#ao,#aka{position:relative;user-select:none;-webkit-user-select:none;touch-action:none}
+/* the blue mat: four sides to defend */
+#ao{background:var(--ao);overflow:hidden}
+#ao button{position:absolute;inset:0;width:100%;height:100%;padding:0;background:var(--ao);display:flex;font:400 clamp(17px,4.6vw,24px)/1 var(--big)}
+#ao button.on{background:#fff!important;color:var(--ao)}
+#d0{clip-path:polygon(0 0,100% 0,50% 50%);justify-content:center;align-items:flex-start;background:var(--ao2)!important}
+#d1{clip-path:polygon(0 100%,100% 100%,50% 50%);justify-content:center;align-items:flex-end;background:var(--ao3)!important}
+#d2{clip-path:polygon(0 0,50% 50%,0 100%);justify-content:flex-start;align-items:center}
+#d3{clip-path:polygon(100% 0,100% 100%,50% 50%);justify-content:flex-end;align-items:center}
+#ao button span{padding:22px 20px}
+#ao button.on{background:#fff!important}
+#say{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(47%,240px);aspect-ratio:1;max-height:62%;width:auto;height:62%;border-radius:50%;background:var(--gi);color:var(--ink);display:grid;place-content:center;text-align:center;padding:14px;pointer-events:none}
+#say b{font:400 clamp(17px,4.8vw,24px)/1.1 var(--big);display:block}
+#say small{font-size:14px;line-height:1.25;margin-top:6px;display:block}
+#say.bad{background:var(--aka)}#say.bad,#say.bad *{color:#fff}
+/* the red mat: your strikes */
+#aka{background:var(--aka);display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px}
+.bars{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;font-weight:700;font-size:15px}
+.bars i{display:block;height:8px;background:var(--aka2);margin-top:2px}.bars i u{display:block;height:100%;background:#fff}
+.bars div:last-child{text-align:right}.bars div:last-child i u{margin-left:auto;background:#7fb2ff}
+#score{font:400 24px/1 var(--big)}
+#pads{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 1fr;gap:8px}
+#pads button{background:#fff;color:var(--aka2);font:400 clamp(13px,3.6vw,21px)/1.1 var(--big);border-radius:6px;padding:4px;box-shadow:inset 0 -6px #ddd3d3}
+#pads button:nth-child(n+4){background:var(--ink);color:#fff;box-shadow:inset 0 -6px #070d1b}
+#pads button.on{transform:translateY(3px);box-shadow:none}
+.row{display:flex;gap:8px;flex:none}
+.row button{flex:1;height:46px;border-radius:6px;background:var(--aka2);font-weight:700}
+.row button.on{background:#fff;color:var(--aka2)}
+#rec[aria-pressed=true]{background:#fff;color:var(--aka2)}
+/* sounds */
+#sounds{height:100%;overflow-y:auto;background:var(--ink);touch-action:pan-y}
+.in{max-width:760px;margin:auto;padding:18px 16px 40px}
+h2{font:400 24px/1.1 var(--big);margin:0 0 6px}p{margin:0 0 14px;color:#c9d3e6;max-width:60ch}
+#banks{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin:0 -16px 14px;padding-inline:16px}
+#banks button{flex:none;height:44px;padding:0 14px;border-radius:6px;background:#22304f}
+#banks .me{background:var(--aka2)}#banks .op{background:var(--ao3)}
+#banks [aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700}
+.slot{border-top:1px solid #34436a;padding:12px 0}
+.slot header{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}.slot h3{font-size:18px;margin:0}.slot header span{color:#a9b7d3;font-size:14px}
+.slot .row{margin-top:8px}.slot .row>*{flex:1;height:44px;border-radius:6px;background:#22304f;font-weight:700;display:grid;place-items:center;cursor:pointer;font-size:15px;position:relative}
+.slot .row .live{background:var(--aka)}
+.slot .row input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer}
+.slot .row label:focus-within{outline:3px solid #ffd23f}
+.slot button:disabled{opacity:.4;cursor:default}
+.ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:10px}
+.ctl label,.set label{font-size:14px;display:block;color:#c9d3e6}.ctl b,.set b{float:right;color:#fff}
+input[type=range]{width:100%;height:36px;margin:0;accent-color:#7fb2ff;display:block}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 20px;margin:0 0 20px}
+.chk{display:flex!important;gap:10px;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:#7fb2ff}
+.big{height:48px;padding:0 18px;border-radius:6px;background:#fff;color:var(--ink);font-weight:700;margin-top:8px}
+#note{position:sticky;top:0;z-index:2;background:#ffd23f;color:var(--ink);padding:10px 16px;font-weight:700}
+@media(orientation:landscape){#fight{grid-template:minmax(0,1fr)/minmax(0,1fr) minmax(0,1fr)}#say b,#ao button{font-size:18px!important}#pads button{font-size:clamp(13px,1.9vw,21px)}}
+@media(orientation:landscape) and (max-height:480px){#say small{display:none}#ao button span{padding:12px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<claude-header><h1>Melee</h1><nav><button id="tFight" aria-pressed="true">Fight</button><button id="tSounds" aria-pressed="false">Sounds</button></nav></claude-header>
+<main>
+<section id="fight">
+ <div id="ao" aria-label="Defend">
+  <button id="d0"><span>Up</span></button><button id="d1"><span>Down</span></button><button id="d2"><span>Left</span></button><button id="d3"><span>Right</span></button>
+  <div id="say"><div><b id="s1">Throw a punch</b><small id="s2">Headphones on. Tap the side you hear.</small></div></div>
+ </div>
+ <div id="aka">
+  <div class="bars"><div>You<i><u id="hpMe"></u></i></div><span id="score">0 : 0</span><div>Opponent<i><u id="hpOp"></u></i></div></div>
+  <div id="pads"></div>
+  <div class="row"><button id="back">Step back</button><button id="fwd">Step in</button><button id="rec" aria-pressed="false">Record</button></div>
+ </div>
+</section>
+<section id="sounds" hidden>
+ <div id="note" hidden></div>
+ <div class="in">
+  <h2>The opponent</h2>
+  <div class="set" id="set"></div>
+  <h2>Your samples</h2>
+  <p>Shared samples play for every strike and attack that has none of its own, so fill those first. Give each slot a few takes. Until a slot is filled you hear a stand-in.</p>
+  <div id="banks"></div>
+  <div id="slots"></div>
+  <h2 style="margin-top:24px">Take them to your computer</h2>
+  <p id="expNote">Saves every sample as a WAV in one zip, named so that Melee's “Load sample folder” sorts them for you.</p>
+  <button class="big" id="exp">Save samples</button>
+ </div>
+</section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i), clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+// name, file word, contact ms, reach, damage, kind (me: strike, op: attack, fx: neither), pan, pitch
+const M=[['Jab','jab',90,.5,6,'me'],['Cross','cross',130,.55,11,'me'],['Uppercut','upper',160,.4,14,'me'],['Front kick','front',170,.75,12,'me'],['Roundhouse','round',210,.7,17,'me'],['Spin kick','spin',330,.8,24,'me'],
+ ['Body fall','fall',420,0,0,'fx'],['Footstep','step',0,0,0,'fx'],
+ ['From up','opponent_up',800,0,12,'op',0,7],['From down','opponent_down',800,0,12,'op',0,-7],['From left','opponent_left',800,0,12,'op',-.95,0],['From right','opponent_right',800,0,12,'op',.95,0]]
+ .map(([name,id,ms,reach,dmg,kind,pan=0,pitch=0])=>({name,id,ms,reach,dmg,kind,pan,pitch}));
+const SH=M.length, FALL=6, STEP=7, UP=8;
+// name, id, at contact, plays on hit/miss/block, chance, delay, hint, hint on opponent banks
+const L=[['Whoosh','whoosh',0,'hmb',1,0,'Air. Loudest point lands on contact','The attack coming'],['Gi','gi',0,'hmb',1,0,'Uniform snap','Their uniform, a warning'],['Kiai','kiai',0,'hmb',.35,0,'Your shout, now and then','Their shout, now and then'],
+ ['Impact','impact',1,'h',1,0,'Skin and bone, on a hit',"When you're hit"],['Body','body',1,'h',1,0,'Low weight, on a hit',"Low weight, when you're hit"],['Block','block',1,'b',1,0,'Forearm, when they block','Forearm, when you defend'],['Reaction','reaction',1,'h',.6,.06,"Opponent's voice, on a hit",'Your voice, when hit']]
+ .map(([name,id,at,on,chance,delay,hint,opHint])=>({name,id,at,on,chance,delay,hint,opHint}));
+
+/* ---------- saved settings and samples (this phone only) ---------- */
+let S={attacks:45,warn:800,guard:15,room:15,downs:true,standins:true,ctl:{}};
+try{S={...S,...JSON.parse(localStorage.getItem('melee')||'{}')}}catch{}
+const save=()=>{try{localStorage.setItem('melee',JSON.stringify(S))}catch{}};
+const ctl=(b,l)=>({level:75,pitch:0,delay:0,...S.ctl[b+'.'+l]});
+const bank=Array.from({length:SH+1},()=>L.map(()=>[]));      // decoded takes: {id,buf,peak,onset}
+let db=null;
+const openDb=()=>new Promise(r=>{try{const q=indexedDB.open('melee',1);q.onupgradeneeded=()=>q.result.createObjectStore('takes',{keyPath:'id',autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
+const dbDo=(mode,f)=>new Promise(r=>{if(!db)return r();try{const t=db.transaction('takes',mode),q=f(t.objectStore('takes'));t.oncomplete=()=>r(q.result);t.onerror=t.onabort=()=>r()}catch{r()}});
+
+/* ---------- audio ---------- */
+const AC=window.AudioContext||window.webkitAudioContext, ac=new AC({latencyHint:'interactive'});
+const session=t=>{try{navigator.audioSession.type=t}catch{}};   // lets an iPhone play with the ringer off
+session('playback');
+const master=ac.createDynamicsCompressor(); master.threshold.value=-8; master.ratio.value=8; master.attack.value=.002; master.release.value=.12;
+const bus=ac.createGain(), wet=ac.createGain(), verb=ac.createConvolver();
+bus.connect(master); bus.connect(verb); verb.connect(wet); wet.connect(master); master.connect(ac.destination);
+const make=(sec,f)=>{const b=ac.createBuffer(1,Math.ceil(sec*ac.sampleRate),ac.sampleRate),d=b.getChannelData(0);f(d,ac.sampleRate);return b};
+{const b=ac.createBuffer(2,ac.sampleRate*.9|0,ac.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/ac.sampleRate/.16)}verb.buffer=b}
+const wake=()=>{if(ac.state!=='running')ac.resume().catch(()=>{})};
+for(const e of ['pointerdown','pointerup','touchend','click','keydown'])addEventListener(e,wake,true);
+
+const measure=buf=>{const d=buf.getChannelData(0);let p=0,at=0,on=0;for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);if(v>p){p=v;at=i}}
+ while(on<d.length&&Math.abs(d[on])<p*.05)on++;return{buf,gain:p>1e-4?.8/p:0,peak:at/buf.sampleRate,onset:Math.max(0,on/buf.sampleRate-.002)}};
+// Stand-ins, so the game plays before any sample is loaded. One-pole filters over noise, nothing clever.
+const R=()=>Math.random()*2-1;
+const noise=(sec,cut,env)=>make(sec,(d,sr)=>{let lo=0,hp=0;for(let i=0;i<d.length;i++){const t=i/sr,x=R(),c=typeof cut=='function'?cut(t):cut;lo+=(x-lo)*Math.min(1,c*6.28/sr);hp+=(lo-hp)*(c*.12*6.28/sr);d[i]=(lo-hp)*env(t)}});
+const boom=(f,tau)=>make(tau*5,(d,sr)=>{let p=0;for(let i=0;i<d.length;i++){const t=i/sr;p+=f*(1+2.5*Math.exp(-t/.016))/sr;d[i]=Math.tanh(2.2*Math.sin(6.283*p)*Math.exp(-t/tau)*Math.min(1,t*900))}});
+const swing=(len,hz)=>{const e=t=>t<len?(t/len)**2.4:Math.exp(-(t-len)/.05);return noise(len+.25,t=>hz*(.4+1.4*e(t)),e)};
+const stand={}, standIn=(m,l)=>{
+ const op=M[m]?.kind==='op', long=op?S.warn/1000*.9:(M[m]?.ms||120)/1000, key=l+':'+(l===0?long.toFixed(2)+op:'')+(m===STEP?'s':m===FALL?'f':'');
+ if(l===2||l===6||(m===STEP&&l!==3)||(m===FALL&&(l===0||l===1)))return null;
+ return stand[key]??=measure(m===STEP?noise(.12,500,t=>Math.exp(-t/.02)):l===0?swing(long,op?900:1300):l===1?noise(.3,4500,t=>Math.min(1,t*50)*Math.exp(-t/.06)*(.5+.5*Math.sin(t*150))):l===3?(m===FALL?noise(.4,700,t=>Math.exp(-t/.07)):noise(.2,3800,t=>Math.exp(-t/.014)+(t>.009?.5*Math.exp(-(t-.009)/.02):0))):l===4?boom(m===FALL?42:62,m===FALL?.15:.09):noise(.15,1500,t=>Math.exp(-t/.025)))};
+const last={};
+function voice(b,l,take,when,contact,m,power=.6,real=true){
+ const c=ctl(b,l), rate=2**((c.pitch+(M[m]?.pitch&&!L[l].at?M[m].pitch:0)+R()*.9)/12), s=ac.createBufferSource(), g=ac.createGain();
+ s.buffer=take.buf; s.playbackRate.value=rate;
+ let at=when+(L[l].at?contact:0)+L[l].delay+c.delay/1000, from=take.onset;
+ if(l===0&&contact>0){from=0;at=when+contact+c.delay/1000-take.peak/rate;if(at<when){from=(when-at)*rate;at=when}}
+ at=Math.max(at,when);
+ g.gain.value=take.gain*(c.level/100)**2*(.4+power)*(1+R()*.12)*(real?1:[.5,.18,0,.8,1,.7,0][l]);
+ s.connect(g);
+ const pan=M[m]?.pan||0;
+ if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(bus)}else g.connect(bus);
+ s.start(at,Math.min(from,take.buf.duration-.001));
+}
+// outcome: h hit, m miss, b block. only: just the landing.
+function play(m,outcome,only=false,power=.6){
+ const now=ac.currentTime+.003, contact=only?0:(M[m].kind==='op'?S.warn:M[m].ms)/1000;
+ L.forEach((x,l)=>{
+  if(!x.on.includes(outcome)||(only&&!x.at)||(M[m].kind!=='fx'&&Math.random()>x.chance))return;
+  let from=bank[m][l]; if(!from.length&&M[m].kind!=='fx')from=bank[SH][l];
+  if(!from.length){const t=S.standins&&standIn(m,l);if(t)voice(m,l,t,now,contact,m,power,false);return}
+  const k=m+'.'+l; let i=Math.random()*from.length|0; if(from.length>1&&i===last[k])i=(i+1)%from.length; last[k]=i;
+  voice(m,l,from[i],now,contact,m,power);
+ });
+}
+
+/* ---------- the fight ---------- */
+const F={dist:.35,op:100,me:100,combo:0,sinceHit:9,downOp:0,downMe:0,incoming:-1,answer:-1,lands:0,wait:1.2,idle:99,opening:0,trav:0,walk:0,pend:[],w:[0,0]};
+const buzz=n=>{try{navigator.vibrate?.(n)}catch{}};
+let quietAt=0;
+const say=(a,b='',bad=false)=>{$('s1').textContent=a;$('s2').textContent=b;$('say').className=bad?'bad':'';quietAt=performance.now()+1800};
+function strike(m){
+ F.idle=0; const x=M[m], miss=F.downOp>0||F.dist>x.reach, block=!miss&&F.opening<=0&&Math.random()*100<S.guard, o=miss?'m':block?'b':'h';
+ play(m,o,false,F.downMe>0?.3:.65); F.pend.push({m,o,t:x.ms/1000});
+}
+function attack(m){ if(F.incoming>=0||F.downOp>0||F.downMe>0)return; F.incoming=m;F.answer=-1;F.lands=S.warn/1000;play(m,'m',false,.8) }
+function defend(m){ F.idle=0; if(F.incoming>=0&&F.answer<0)F.answer=m }
+const word=m=>M[m].name.replace('From ','');
+function tick(dt){
+ F.idle+=dt;F.opening=Math.max(0,F.opening-dt);
+ if((F.sinceHit+=dt)>1.2)F.combo=0;
+ if(F.downOp>0&&(F.downOp-=dt)<=0)F.op=100;
+ if(F.downMe>0&&(F.downMe-=dt)<=0)F.me=100;
+ if(F.walk){F.idle=0;const d=clamp(F.dist-F.walk*dt*.6,.2,1);F.trav+=Math.abs(d-F.dist);F.dist=d;if(F.trav>.12){F.trav=0;play(STEP,'h')}}
+ for(const p of F.pend){ if((p.t-=dt)>0)continue; const x=M[p.m];
+  if(p.o==='m')say('Missed',F.downOp>0?"They're down":'Too far. Step in');
+  else if(p.o==='b'){say('Blocked',x.name);buzz(15)}
+  else if(F.downOp<=0){F.combo++;F.sinceHit=0;F.op=Math.max(0,F.op-x.dmg*1.05);say(x.name,F.combo>1?F.combo+' hits':'Lands');buzz(35);
+   if(!F.op){if(S.downs){F.downOp=2.2;F.w[0]++;F.incoming=-1;play(FALL,'h',false,.9);say('Down!','They fall')}else F.op=100}}}
+ F.pend=F.pend.filter(p=>p.t>0);
+ if(F.incoming>=0){ if((F.lands-=dt)<=0){const m=F.incoming,ok=F.answer===m,late=F.answer<0;F.incoming=-1;play(m,ok?'b':'h',true,.8);
+   flash($('d'+(m-UP)));
+   if(ok){F.opening=1.2;say('Defended','Hit back now');buzz(20)}
+   else{F.me=Math.max(0,F.me-M[m].dmg);say("You're hit",`From ${word(m).toLowerCase()}`+(late?'. Tap sooner':''),true);buzz(140);
+    if(!F.me){if(S.downs){F.downMe=2.2;F.w[1]++;play(FALL,'h',false,.9);say("You're down",'',true)}else F.me=100}}}
+ }else if(S.attacks<=0||F.idle>8||F.downOp>0||F.downMe>0)F.wait=1.2;
+ else if((F.wait-=dt*(.15+S.attacks/100*1.35))<=0){F.wait=.5+Math.random();attack(UP+(Math.random()*4|0))}
+}
+const flash=e=>{e.classList.add('on');setTimeout(()=>e.classList.remove('on'),180)};
+let prev=performance.now(),shown='';
+const loop=()=>{const n=performance.now();
+ pad(); if(!$('fight').hidden)tick(Math.min(.1,(n-prev)/1000)); prev=n;
+ const st=[F.me|0,F.op|0,...F.w].join();
+ if(st!==shown){shown=st;$('hpMe').style.width=F.me+'%';$('hpOp').style.width=F.op+'%';$('score').textContent=F.w[0]+' : '+F.w[1]}
+ if(quietAt&&n>quietAt){quietAt=0;$('s1').textContent=F.idle>8?'Throw a punch':'Listen';$('s2').textContent=F.idle>8?'They wait until you move':F.dist>.8?'Out of reach. Step in':'';$('say').className=''}
+ requestAnimationFrame(loop)};
+
+/* ---------- controls ---------- */
+$('pads').innerHTML=M.slice(0,6).map((m,i)=>`<button id="p${i}">${m.name}</button>`).join('');
+// Pressed on touch down, not on release; click is kept for keyboards and screen readers.
+const press=(e,f)=>{e.addEventListener('pointerdown',v=>{v.preventDefault();f();flash(e)});e.addEventListener('click',v=>{if(v.detail===0){f();flash(e)}})};
+for(let i=0;i<6;i++)press($('p'+i),()=>strike(i));
+for(let i=0;i<4;i++)press($('d'+i),()=>defend(UP+i));
+for(const [id,w] of [['back',-1],['fwd',1]]){const e=$(id),stop=()=>{if(F.walk===w)F.walk=0;e.classList.remove('on')};
+ e.addEventListener('pointerdown',()=>{F.walk=w;e.classList.add('on')});for(const x of ['pointerup','pointercancel','pointerleave'])e.addEventListener(x,stop);
+ e.addEventListener('click',v=>{if(v.detail===0){F.walk=w;setTimeout(stop,250)}})}
+addEventListener('contextmenu',e=>{if(e.target.closest('#fight'))e.preventDefault()});
+const keys={j:0,i:1,o:2,k:3,l:4,p:5}, arrows={ArrowUp:0,ArrowDown:1,ArrowLeft:2,ArrowRight:3};
+addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||$('fight').hidden)return;const k=e.key.toLowerCase();
+ if(k in keys){strike(keys[k]);flash($('p'+keys[k]))}else if(e.key in arrows){e.preventDefault();defend(UP+arrows[e.key]);flash($('d'+arrows[e.key]))}else if(k==='a')F.walk=-1;else if(k==='d')F.walk=1});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();if((k==='a'&&F.walk<0)||(k==='d'&&F.walk>0))F.walk=0});
+const padMap={2:0,3:1,5:2,0:3,1:4,7:5,12:8,13:9,14:10,15:11};let padWas={},padWalk=false;
+function pad(){let g=null;try{g=[...navigator.getGamepads()].find(Boolean)}catch{}
+ if(!g)return;for(const b in padMap){const on=!!g.buttons[b]?.pressed,m=padMap[b];if(on&&!padWas[b]&&!$('fight').hidden){wake();if(m<UP){strike(m);flash($('p'+m))}else{defend(m);flash($('d'+(m-UP)))}}padWas[b]=on}
+ const x=g.axes[0]||0;if(Math.abs(x)>.25){F.walk=x;padWalk=true}else if(padWalk){F.walk=0;padWalk=false}}
+
+/* ---------- WAV and zip ---------- */
+function wav(buf){const n=buf.length,c=Math.min(2,buf.numberOfChannels),v=new DataView(new ArrayBuffer(44+n*c*2)),str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,'RIFF');v.setUint32(4,36+n*c*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,c,true);v.setUint32(24,buf.sampleRate,true);v.setUint32(28,buf.sampleRate*c*2,true);v.setUint16(32,c*2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,n*c*2,true);
+ const d=[...Array(c)].map((_,i)=>buf.getChannelData(i));for(let i=0,o=44;i<n;i++)for(let k=0;k<c;k++,o+=2)v.setInt16(o,clamp(d[k][i],-1,1)*32767,true);return new Uint8Array(v.buffer)}
+const crcT=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n});
+const crc=d=>{let c=-1;for(let i=0;i<d.length;i++)c=crcT[(c^d[i])&255]^(c>>>8);return(c^-1)>>>0};
+function zip(files){const out=[],dir=[];let at=0,size=0;const now=new Date(),date=((now.getFullYear()-1980)<<9)|((now.getMonth()+1)<<5)|now.getDate(),time=(now.getHours()<<11)|(now.getMinutes()<<5);
+ for(const[name,d]of files){const nm=new TextEncoder().encode(name),sum=crc(d),head=(sig,extra)=>{const v=new DataView(new ArrayBuffer(extra?46:30));let o=0;const w=x=>{v.setUint16(o,x,true);o+=2},q=x=>{v.setUint32(o,x,true);o+=4};q(sig);if(extra)w(20);w(20);w(0);w(0);w(time);w(date);q(sum);q(d.length);q(d.length);w(nm.length);w(0);if(extra){w(0);w(0);w(0);q(0);q(at)}return v.buffer};
+  const h=head(0x04034b50,false);dir.push(head(0x02014b50,true),nm);size+=46+nm.length;out.push(h,nm,d);at+=30+nm.length+d.length}
+ const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,at,true);
+ return new Blob([...out,...dir,e.buffer],{type:'application/zip'})}
+window.meleeTest={wav,zip,F,bank,strike,attack,defend,play};   // for the test script
+let dl=null,noteT=0;
+const note=(t,ms=7000)=>{const n=$('note');n.textContent=t;n.hidden=false;clearTimeout(noteT);noteT=setTimeout(()=>n.hidden=true,ms)};
+async function offer(filename,data){try{await dl.save({filename,data});return'Saved '+filename}catch(e){return e?.code==='declined'?'Not saved':e?.code==='host_unavailable'?"This app can't save files. Open the page in your browser instead.":"Couldn't save here. Try opening the page in your browser."}}
+$('exp').disabled=true;$('rec').hidden=true;$('expNote').textContent='Saving is not available in this view. Open the page in your browser while signed in to Claude.';
+window.claude?.use?.('downloads').then(d=>{dl=d;if(!d)return;$('exp').disabled=false;$('rec').hidden=!window.MediaRecorder;$('expNote').textContent="Saves every sample as a WAV in one zip, named so that Melee's “Load sample folder” sorts them for you."}).catch(()=>{});
+$('exp').onclick=async()=>{const files=[];bank.forEach((b,bi)=>b.forEach((ts,l)=>ts.forEach((t,i)=>files.push([(bi===SH?'':M[bi].id+'_')+L[l].id+'_'+String(i+1).padStart(2,'0')+'.wav',wav(t.buf)]))));
+ if(!files.length)return note('No samples yet. Record or add some first.');note(await offer('melee-samples.zip',zip(files)))};
+
+/* ---------- recording ---------- */
+const decode=b=>b.arrayBuffer().then(a=>new Promise((ok,no)=>{const p=ac.decodeAudioData(a,ok,no);p?.catch?.(no)}));
+let take=null,ready=null;
+$('rec').onclick=async()=>{
+ if(ready){const r=ready;ready=null;$('rec').textContent='Record';const t=await offer('melee-fight.zip',r);say('Recording',t);quietAt+=2500;return}
+ if(take){take.stop();return}
+ const d=ac.createMediaStreamDestination(),parts=[];let m;try{m=new MediaRecorder(d.stream)}catch{say('Recording','Not available here');return}
+ master.connect(d);take=m;m.ondataavailable=e=>parts.push(e.data);
+ m.onstop=async()=>{master.disconnect(d);take=null;$('rec').setAttribute('aria-pressed',false);$('rec').textContent='...';
+  try{ready=zip([['melee-fight.wav',wav(await decode(new Blob(parts,{type:m.mimeType})))]]);$('rec').textContent='Save take'}catch{$('rec').textContent='Record';say('Recording',"Couldn't read it back")}};
+ m.start();$('rec').setAttribute('aria-pressed',true);$('rec').textContent='Stop'};
+let mic=null;
+async function micToggle(b,l){
+ if(mic){mic.rec.stop();return}
+ let stream;session('play-and-record');
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+ catch(e){session('playback');note(e?.name==='NotFoundError'?'No microphone found.':"The microphone isn't available here. If you just allowed it, try again. In the Claude app, open this page in your phone's browser, or use Add files.",10000);return}
+ const parts=[],rec=new MediaRecorder(stream);mic={rec,b,l};
+ rec.ondataavailable=e=>parts.push(e.data);
+ rec.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());session('playback');mic=null;clearTimeout(limit);await add(b,l,[new Blob(parts,{type:rec.mimeType})])};
+ const limit=setTimeout(()=>rec.state!=='inactive'&&rec.stop(),8000);
+ rec.start();slots()}
+async function add(b,l,blobs){let good=0,bad=0;
+ for(const blob of blobs){try{const t=measure(await decode(blob));if(!t.gain)throw 0;t.buf=trim(t);Object.assign(t,measure(t.buf));t.id=await dbDo('readwrite',s=>s.add({bank:b===SH?'shared':M[b].id,layer:L[l].id,wav:wav(t.buf).buffer}));bank[b][l].push(t);good++}catch{bad++}}
+ slots();banks();if(good)audition(b,l,bank[b][l].at(-1));if(bad)note(bad===1?'One sound was silent or unreadable.':bad+' sounds were silent or unreadable.');else if(!db)note("Added, but this browser won't keep it after you close the page.")}
+// Cut dead air before the sound and after it has died away, and cap at ten seconds.
+function trim(t){const s=t.buf,sr=s.sampleRate,d=s.getChannelData(0);let end=d.length;const floor=.8/t.gain*.012;while(end>1&&Math.abs(d[end-1])<floor)end--;
+ const a=Math.max(0,(t.onset*sr|0)-(sr*.01|0)),n=Math.max(64,Math.min(end+(sr*.03|0),d.length,a+sr*10)-a),o=ac.createBuffer(Math.min(2,s.numberOfChannels),n,sr);
+ for(let c=0;c<o.numberOfChannels;c++){const y=o.getChannelData(c);y.set(s.getChannelData(c).subarray(a,a+n));const f=Math.min(n,sr*.01|0);for(let i=0;i<f;i++)y[n-1-i]*=i/f}return o}
+const audition=(b,l,t)=>voice(b,l,t,ac.currentTime+.01,0,b);
+
+/* ---------- sounds screen ---------- */
+let cur=SH;
+const order=[SH,0,1,2,3,4,5,8,9,10,11,6,7];
+function banks(){$('banks').innerHTML=order.map(b=>{const n=bank[b].reduce((a,t)=>a+t.length,0);return`<button data-b="${b}" class="${b===SH?'':M[b].kind}" aria-pressed="${b===cur}">${b===SH?'Shared':M[b].name}${n?` (${n})`:''}</button>`}).join('')}
+$('banks').onclick=e=>{const b=e.target.closest('button');if(!b)return;cur=+b.dataset.b;const x=$('banks').scrollLeft;banks();$('banks').scrollLeft=x;slots()};
+const C=[['level','Level',0,100,v=>v+'%'],['pitch','Pitch',-24,24,v=>(v>0?'+':'')+v],['delay','Timing',-200,400,v=>v+' ms']];
+function slots(){$('slots').innerHTML=L.map((x,l)=>{const n=bank[cur][l].length,sh=cur!==SH&&M[cur].kind!=='fx'?bank[SH][l].length:0,c=ctl(cur,l),live=mic&&mic.b===cur&&mic.l===l;
+ return`<div class="slot"><header><h3>${x.name}</h3><span>${n?n+(n===1?' take':' takes'):sh?'Using Shared':'Empty'}. ${cur!==SH&&M[cur].kind==='op'?x.opHint:x.hint}</span></header>
+ <div class="row"><button data-a="mic" data-l="${l}" class="${live?'live':''}" ${mic&&!live?'disabled':''}>${live?'Stop':'Record'}</button><label>Add files<input type="file" id="f${l}" data-l="${l}" accept="audio/*,.wav,.m4a,.mp3,.aif,.aiff,.caf" multiple aria-label="Add files to ${x.name}"></label><button data-a="play" data-l="${l}" ${n||sh?'':'disabled'}>Play</button><button data-a="undo" data-l="${l}" ${n?'':'disabled'}>Delete last</button></div>
+ ${cur===SH?'':`<div class="ctl">${C.map(([k,t,a,b,f])=>`<label>${t}<b>${f(c[k])}</b><input type="range" id="${k}${l}" data-k="${k}" data-l="${l}" min="${a}" max="${b}" value="${c[k]}"></label>`).join('')}</div>`}</div>`}).join('')}
+$('slots').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const l=+b.dataset.l,own=bank[cur][l];
+ if(b.dataset.a==='mic')micToggle(cur,l);
+ if(b.dataset.a==='play'){const f=own.length?own:bank[SH][l];audition(cur,l,f[Math.random()*f.length|0])}
+ if(b.dataset.a==='undo'){const t=own.pop();if(t?.id!=null)await dbDo('readwrite',s=>s.delete(t.id));slots();banks()}};
+$('slots').onchange=e=>{if(e.target.type==='file'&&e.target.files.length)add(cur,+e.target.dataset.l,[...e.target.files])};
+$('slots').oninput=e=>{const k=e.target.dataset.k;if(!k)return;const l=e.target.dataset.l,v=+e.target.value;S.ctl[cur+'.'+l]={...ctl(cur,l),[k]:v};e.target.previousElementSibling.textContent=C.find(c=>c[0]===k)[4](v);save()};
+const O=[['attacks','Attacks',0,100,v=>v?v+'%':'Never'],['warn','Warning time',300,2000,v=>(v/1000).toFixed(2)+' s'],['guard','How often they block',0,100,v=>v+'%'],['room','Room echo',0,100,v=>v+'%']];
+$('set').innerHTML=O.map(([k,t,a,b,f])=>`<label>${t}<b>${f(S[k])}</b><input type="range" id="o_${k}" data-k="${k}" min="${a}" max="${b}" step="${k==='warn'?50:1}" value="${S[k]}"></label>`).join('')+[['downs','Knockdowns'],['standins','Stand-in sounds for empty slots']].map(([k,t])=>`<label class="chk"><input type="checkbox" id="o_${k}" data-k="${k}" ${S[k]?'checked':''}>${t}</label>`).join('');
+$('set').oninput=e=>{const k=e.target.dataset.k,c=e.target.type==='checkbox';S[k]=c?e.target.checked:+e.target.value;if(!c)e.target.previousElementSibling.textContent=O.find(o=>o[0]===k)[4](S[k]);wet.gain.value=S.room/100*.5;save()};
+wet.gain.value=S.room/100*.5;
+const show=t=>{const f=t!=='sounds';$('fight').hidden=!f;$('sounds').hidden=f;$('tFight').setAttribute('aria-pressed',f);$('tSounds').setAttribute('aria-pressed',!f);F.walk=0;F.incoming=-1;F.idle=99};
+$('tFight').onclick=()=>show('fight');$('tSounds').onclick=()=>show('sounds');
+
+const start=d=>{if(d?.cur!=null)cur=d.cur;if(d?.w)F.w=d.w;if(d?.tab==='sounds')show('sounds');banks();slots();loop()};
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({cur,w:F.w,tab:$('fight').hidden?'sounds':'fight'}));
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+openDb().then(async d=>{db=d;for(const r of await dbDo('readonly',s=>s.getAll())||[]){const b=r.bank==='shared'?SH:M.findIndex(m=>m.id===r.bank),l=L.findIndex(x=>x.id===r.layer);
+ if(b>=0&&l>=0)try{bank[b][l].push({...measure(await decode(new Blob([r.wav]))),id:r.id})}catch{}}banks();slots()});
+}
+</script></body></html>

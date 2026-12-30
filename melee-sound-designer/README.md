@@ -120,3 +120,9 @@ Tests: configure with `-DMELEE_TESTS=ON`, build the `MeleeTests` target and run 
 ## Licences
 
 JUCE is AGPLv3 or commercial: check its terms before distributing a closed-source build. SDL is zlib.
+
+## Phone version
+
+`phone/index.html` is the same fight as a single web page, with touch controls and samples recorded or
+loaded on the phone. Its sample export is named so that **Load sample folder** sorts it.
+`node phone/test.cjs <folder>` plays it in Chromium (needs Playwright).

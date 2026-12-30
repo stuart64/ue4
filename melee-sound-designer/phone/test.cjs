@@ -1,0 +1,25 @@
+// node test.cjs <output folder>   Plays the page in Chromium as a phone, with a fake microphone.
+const {chromium,devices}=require('playwright'),fs=require('fs'),path=require('path');
+(async()=>{const out=process.argv[2];let bad=0;const ok=(c,t)=>{console.log((c?'  ok    ':'  FAIL  ')+t);if(!c)bad++};
+const b=await chromium.launch({args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--autoplay-policy=no-user-gesture-required']});
+const ctx=await b.newContext({...devices['iPhone 13'],defaultBrowserType:undefined,permissions:['microphone']});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>{window.saved=[];window.claude={use:async n=>n==='downloads'?{save:async r=>{window.saved.push([r.filename,Array.from(new Uint8Array(await r.data.arrayBuffer()))]);return{status:'saved'}}}:null}});
+await p.route('https://melee.test/',r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(path.join(__dirname,'index.html'),'utf8')}));
+await p.goto('https://melee.test/');await p.waitForTimeout(700);await p.screenshot({path:out+'/p1.png'});
+ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no sideways scroll');
+await p.evaluate(()=>{for(const [i,v] of [['o_guard',0],['o_attacks',0]]){const e=document.getElementById(i);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}});
+await p.tap('#p1');await p.waitForTimeout(350);ok(await p.evaluate(()=>meleeTest.F.op<100),'a tapped cross lands');
+const spin=await p.evaluate(()=>new Promise(r=>{meleeTest.attack(10);meleeTest.defend(10);setTimeout(()=>r([meleeTest.F.me,document.getElementById('s1').textContent]),950)}));ok(spin[0]===100&&spin[1]==='Defended','right side defends');
+await p.evaluate(()=>meleeTest.attack(8));const box=await p.locator('#ao').boundingBox();await p.touchscreen.tap(box.x+20,box.y+box.height/2);await p.waitForTimeout(950);
+ok(await p.evaluate(()=>meleeTest.F.me===88),'tapping the left triangle against an attack from above gets you hit');await p.screenshot({path:out+'/p2.png'});
+await p.tap('#rec');await p.waitForTimeout(200);await p.tap('#p0');await p.waitForTimeout(500);await p.tap('#rec');await p.waitForFunction(()=>document.getElementById('rec').textContent==='Save take',null,{timeout:8000});await p.tap('#rec');await p.waitForTimeout(300);
+await p.tap('#tSounds');await p.waitForTimeout(200);await p.screenshot({path:out+'/p3.png'});
+await p.locator('[data-a=mic][data-l="3"]').tap();await p.waitForTimeout(1300);await p.locator('[data-a=mic][data-l="3"]').tap();await p.waitForFunction(()=>meleeTest.bank[12][3].length===1,null,{timeout:8000});ok(true,'microphone take lands in the slot');
+await p.locator('[data-b="10"]').tap();const w=Buffer.from(await p.evaluate(()=>{const c=new OfflineAudioContext(1,4800,48000),x=c.createBuffer(1,4800,48000),d=x.getChannelData(0);for(let i=1000;i<2000;i++)d[i]=Math.sin(i/5)*.5;return Array.from(meleeTest.wav(x))}));
+await p.setInputFiles('#f0',[{name:'a.wav',mimeType:'audio/wav',buffer:w},{name:'bad.wav',mimeType:'audio/wav',buffer:Buffer.from('nope')}]);await p.waitForTimeout(500);
+ok(await p.evaluate(()=>meleeTest.bank[10][0].length===1&&!document.getElementById('note').hidden),'a file loads, and a bad one is reported');
+await p.screenshot({path:out+'/p4.png'});
+await p.locator('#exp').tap();await p.waitForTimeout(400);const s=await p.evaluate(()=>window.saved);for(const[n,d]of s)fs.writeFileSync(out+'/'+n,Buffer.from(d));ok(s.length===2,'saved '+s.map(x=>x[0]).join(', '));
+await p.reload();await p.waitForTimeout(900);ok(await p.evaluate(()=>meleeTest.bank[12][3].length===1&&meleeTest.bank[10][0].length===1),'samples are still there after a reload');
+await p.setViewportSize({width:720,height:380});await p.waitForTimeout(200);await p.screenshot({path:out+'/p5.png'});
+ok(!errs.length,'no script errors '+errs.join('; '));await b.close();process.exit(bad?1:0)})();
